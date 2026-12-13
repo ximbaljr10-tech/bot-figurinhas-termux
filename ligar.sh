@@ -30,4 +30,5 @@ case ${1:-codigo} in
   *) printf '%s\n' 'Use ./ligar.sh ou ./ligar.sh qr.' >&2; exit 1 ;;
 esac
 
-exec flock -n -E 75 "$YESTE_CPP_STATE/transport.lock" node transport/main.cjs
+# Keep the lock in Node so PM2 can signal the transport directly.
+exec flock -F -n -E 75 "$YESTE_CPP_STATE/transport.lock" node transport/main.cjs

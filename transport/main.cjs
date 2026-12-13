@@ -107,6 +107,11 @@ const needsPairing = () => !shuttingDown && !conn.authState.creds.registered;
 
 function askPhone() {
   if (phonePrompt) return;
+  if (process.env.P7_BACKGROUND === '1') {
+    console.error('Abra ./ligar.sh no Termux para conectar o WhatsApp. Depois, use Ctrl+C e pm2 restart p7bot.');
+    void stop(75);
+    return;
+  }
   const input = readline.createInterface({input:process.stdin, output:process.stdout});
   phonePrompt = input;
   terminal.phone();

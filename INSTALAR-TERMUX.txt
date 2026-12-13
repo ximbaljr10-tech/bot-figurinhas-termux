@@ -45,7 +45,7 @@ Digite o código e aguarde aparecer “WhatsApp conectado” no Termux.
 Para usar QR em vez de código, rode ./ligar.sh qr e escaneie com outro aparelho.
 Depois de conectado, teste !ping e !s em um grupo. Com !s, responda a uma foto ou a um vídeo de até 30 segundos.
 
-3. MANTER RODANDO DEPOIS DE SAIR DA TELA
+3. MANTER RODANDO COM TMUX
 
 Se o bot estiver aberto fora do tmux, pare com Ctrl+C primeiro. Depois, cole:
 
@@ -70,10 +70,63 @@ O arquivo permite trocar o prefixo e acrescentar donos.
 As figurinhas com som, os jogos e a moderação são locais. Comandos de moderação no WhatsApp podem exigir que o bot seja admin. Digite !menu no grupo para ver os comandos.
 Para reenquadrar figurinhas, use !cortar ou !amassar. O pacote funciona sem conta no painel e sem chave das APIs do PSevens.
 
-5. ATUALIZAR QUEM JÁ INSTALOU PELO GITHUB
+5. ATUALIZAR PELO GITHUB
+https://psevens.online/termux/#atualizar
 
-Pare o bot com Ctrl+C, depois rode:
+Use este passo se você instalou com git clone. Se ligou com ./ligar.sh, pare com Ctrl+C.
 
 cd "$HOME/bot-figurinhas-termux"
+git status --short
+
+Se aparecerem arquivos alterados, guarde suas edições antes de prosseguir.
+Se usa PM2, rode pm2 stop p7bot antes de baixar a atualização.
+Rode um comando por vez e pare se aparecer erro.
+
 git pull --ff-only
+bash instalar.sh
+
+Quando aparecer “Pronto”, escolha só uma forma de ligar.
+No Termux ou tmux
 ./ligar.sh
+
+No PM2
+pm2 restart ecosystem.config.js
+
+A atualização mantém state/ e bot.conf. Teste !ping no grupo.
+
+6. RODAR EM SEGUNDO PLANO COM PM2
+https://psevens.online/termux/#pm2
+
+Se já usava uma versão sem ecosystem.config.js, atualize primeiro.
+Depois de “WhatsApp conectado”, aperte Ctrl+C pra parar a sessão manual.
+Use só um gerenciador por vez. Cole um comando de cada vez.
+
+cd "$HOME/bot-figurinhas-termux"
+npm install -g pm2@latest
+termux-fix-shebang "$(realpath "$(command -v pm2)")"
+termux-wake-lock
+pm2 start ecosystem.config.js
+pm2 status p7bot
+
+Confira se aparece “online” e teste !ping no grupo. Pode minimizar o Termux.
+Se o Android encerrar o Termux, o PM2 também pode parar. Permita a execução em segundo plano.
+Ao reabrir o Termux, entre na pasta do bot e repita os passos a partir de termux-wake-lock.
+Para ver os registros, use pm2 logs p7bot. Ctrl+C sai dos registros.
+Para parar, use pm2 stop p7bot e depois termux-wake-unlock para economizar bateria.
+Se precisar conectar o WhatsApp de novo, pare o bot no PM2 e siga a seção 2.
+
+7. EDITAR O BOT COM IA
+https://psevens.online/termux/#ia
+
+Abra outra sessão do Termux.
+
+pkg install -y codex
+cd "$HOME/bot-figurinhas-termux"
+codex
+
+Entre com sua conta do ChatGPT. Confira a pasta e revise as alterações.
+Exemplo de pedido para colar dentro do Codex
+
+Troque só a mensagem de espera da figurinha para “Já tô fazendo sua fig!”. Recompile com make e confira se deu certo. Não leia a pasta state nem o bot.conf.
+
+Saia com /exit. No PM2, use pm2 restart p7bot. Se ligou manualmente, use Ctrl+C na sessão do bot e rode ./ligar.sh novamente.
