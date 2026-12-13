@@ -16,7 +16,8 @@ git clone https://github.com/ximbaljr10-tech/bot-figurinhas-termux.git
 cd bot-figurinhas-termux
 bash instalar.sh
 
-Espere aparecer “Pronto”. Pode demorar alguns minutos.
+As barras mostram o progresso geral e o item atual.
+Montar o bot pode levar alguns minutos. Espere aparecer “✓ Pronto!”.
 Para ligar, use o código abaixo.
 
 ./ligar.sh
@@ -79,6 +80,10 @@ bash bot.sh reiniciar
 
 DEU ERRO? CHAMAR P7
 https://wa.me/5541991396366
+
+Se a instalação parar, mande uma foto do erro. Para ver os detalhes, use
+
+cat instalacao.log
 
 
 OUTRAS OPÇÕES
