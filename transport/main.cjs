@@ -16,6 +16,7 @@ const createAntibot = require('./antibot-filter.cjs');
 const { createDubFlow } = require('./sticker-dub.cjs');
 const reportPoll = require('./report-poll.cjs');
 const qrcode = require('qrcode-terminal');
+const terminal = require('./terminal.cjs');
 
 const root = resolve(__dirname, '..');
 const state = resolve(process.env.YESTE_CPP_STATE || 'state');
@@ -101,18 +102,19 @@ let attemptedEpoch;
 let codeRequest;
 let pairingCode;
 let lastQr;
+let wasConnected = false;
 const needsPairing = () => !shuttingDown && !conn.authState.creds.registered;
 
 function askPhone() {
   if (phonePrompt) return;
   const input = readline.createInterface({input:process.stdin, output:process.stdout});
   phonePrompt = input;
-  console.info('Digite seu número exatamente como está no WhatsApp, com o código do país e o DDD, tudo junto.');
-  input.setPrompt('Só números. Exemplo: 5511999999999 → ');
+  terminal.phone();
+  input.setPrompt(terminal.phonePrompt());
   input.on('line', line => {
     const number = line.trim();
     if (!/^[1-9][0-9]{6,14}$/.test(number)) {
-      console.info('Confira o código do país, o DDD e o número. Digite tudo junto, sem espaços.');
+      terminal.invalidPhone();
       input.prompt();
       return;
     }
@@ -134,15 +136,13 @@ function requestCode() {
   }
   const epoch = pairingEpoch;
   attemptedEpoch = epoch;
-  console.info('Pedindo o código ao WhatsApp...');
+  terminal.requesting();
   codeRequest = conn.requestPairingCode(phone).then(code => {
     if (epoch !== pairingEpoch || !needsPairing()) return;
     const compact = typeof code === 'string' ? code.replace(/[- ]/g, '') : '';
     if (!/^[A-Z0-9]{8}$/i.test(compact)) throw new Error('PAIRING_CODE_INVALID_RESPONSE');
     pairingCode = compact.slice(0, 4) + '-' + compact.slice(4);
-    console.info(`\nCódigo de pareamento: ${pairingCode}`);
-    console.info('No WhatsApp, vá em Aparelhos conectados → Conectar um aparelho → Conectar com número de telefone.');
-    console.info('Deixe o Termux rodando. Aguardando você digitar o código no WhatsApp...');
+    terminal.code(pairingCode);
   }).catch(error => {
     if (epoch !== pairingEpoch || !needsPairing()) return;
     console.warn('[PAREAMENTO]', error?.code || error?.name || 'Error');
@@ -739,7 +739,9 @@ conn.ev.on('connection.update', update => {
     pairingCode = undefined;
     lastQr = undefined;
     phonePrompt?.close();
-    console.info('WhatsApp conectado. Teste o comando de ping em um grupo.');
+    if (wasConnected) console.info('WhatsApp reconectado.');
+    else terminal.connected();
+    wasConnected = true;
   } else if (update.connection === 'close') {
     ++pairingEpoch;
     pairingReady = false;
@@ -755,7 +757,7 @@ conn.ev.on('connection.update', update => {
     if (pairing) pairingAvailable();
     else if (lastQr !== update.qr) {
       lastQr = update.qr;
-      console.info('Escaneie o QR em Aparelhos conectados no WhatsApp.');
+      terminal.qr();
       qrcode.generate(update.qr, { small: true });
     }
   }
@@ -776,5 +778,5 @@ async function stop(code) {
 core.on('exit',code => void stop(code || 0));
 process.once('SIGINT',() => void stop(0));
 process.once('SIGTERM',() => void stop(0));
-console.info('Conectando ao WhatsApp...');
+terminal.connecting();
 conn.connect().catch(error => console.error('WhatsApp:',error.message));
