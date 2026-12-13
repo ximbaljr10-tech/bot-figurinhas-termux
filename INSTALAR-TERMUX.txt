@@ -28,18 +28,19 @@ tar -xzf "$HOME/storage/downloads/bot-figurinhas-termux.tar.gz"
 cd "$HOME/bot-figurinhas-termux"
 bash instalar.sh
 
-O instalador prepara o bot. Espere aparecer a mensagem “Pronto” antes de seguir.
+O instalador compila o bot em C++. Na primeira vez isso pode levar alguns minutos. Espere aparecer “Pronto”.
 Se o download dos pacotes do Termux falhar, escolha outro repositório com termux-change-repo e rode bash instalar.sh de novo.
 
 2. CONECTAR COM CÓDIGO
 
 cd "$HOME/bot-figurinhas-termux"
-./ligar.sh codigo
+./ligar.sh
 
-Digite o número do WhatsApp com DDI e DDD. No Brasil, comece com 55.
-Deixe o Termux aberto. Quando aparecer o código, entre no WhatsApp em
+Digite seu número como está no WhatsApp, com o código do país e o DDD, tudo junto.
+Exemplo de formato no Brasil: 5511999999999.
+Quando o código aparecer, deixe o Termux rodando e abra o WhatsApp em
 Aparelhos conectados > Conectar um aparelho > Conectar com número de telefone.
-Digite o código mostrado no Termux.
+Digite o código e aguarde aparecer “WhatsApp conectado” no Termux.
 
 Para usar QR em vez de código, rode ./ligar.sh qr e escaneie com outro aparelho.
 Depois de conectado, teste !ping e !s em um grupo. Com !s, responda a uma foto ou a um vídeo de até 30 segundos.
@@ -68,3 +69,11 @@ nano bot.conf
 O arquivo permite trocar o prefixo e acrescentar donos.
 As figurinhas com som, os jogos e a moderação são locais. Comandos de moderação no WhatsApp podem exigir que o bot seja admin. Digite !menu no grupo para ver os comandos.
 Para reenquadrar figurinhas, use !cortar ou !amassar. O pacote funciona sem conta no painel e sem chave das APIs do PSevens.
+
+5. ATUALIZAR QUEM JÁ INSTALOU PELO GITHUB
+
+Pare o bot com Ctrl+C, depois rode:
+
+cd "$HOME/bot-figurinhas-termux"
+git pull --ff-only
+./ligar.sh

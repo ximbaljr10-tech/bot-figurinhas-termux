@@ -68,9 +68,9 @@ function installYesteCompatibility(conn, client, { invalidateGroup }) {
   })
 
   let pairingReady = false
-  client.on('auth_pairing_required', () => {
+  client.on('auth_pairing_required', ({ forceManual } = {}) => {
     pairingReady = true
-    ws.emit('pairing.ready')
+    ws.emit('pairing.ready', forceManual === true)
   })
   client.on('auth_paired', () => {
     pairingReady = false
@@ -173,7 +173,7 @@ function installYesteCompatibility(conn, client, { invalidateGroup }) {
       return (await client.message.send(jid, payload, { id: messageId })).id
     },
     async requestPairingCode(phoneNumber) {
-      if (!/^[1-9][0-9]{9,14}$/.test(phoneNumber)) throw new Error('Número com DDI inválido para pareamento.')
+      if (!/^[1-9][0-9]{6,14}$/.test(phoneNumber)) throw new Error('Número com DDI inválido para pareamento.')
       if (authState.creds.registered) throw new Error('O WhatsApp já está pareado.')
       await awaitPairingReady()
       const code = await client.auth.requestPairingCode(phoneNumber)

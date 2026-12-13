@@ -14,6 +14,8 @@ cd bot-figurinhas-termux
 bash instalar.sh
 ```
 
-Quando aparecer **Pronto**, rode `./ligar.sh codigo`. Conecte pelo WhatsApp em **Aparelhos conectados**. Para testar, responda a um vídeo no grupo com `!s`.
+Na primeira instalação, o Termux pode levar alguns minutos compilando o bot. Quando aparecer **Pronto**, rode `./ligar.sh` e digite seu número com o código do país e o DDD, tudo junto. Deixe o Termux rodando e digite o código no WhatsApp em **Aparelhos conectados**. Para testar, responda a um vídeo no grupo com `!s`.
+
+Se instalou pelo GitHub e já tem o bot compilado, pare com **Ctrl+C** e rode `git pull --ff-only` antes de ligar de novo.
 
 O [guia em TXT](INSTALAR-TERMUX.txt) explica como usar QR, escolher o prefixo e manter o bot rodando em segundo plano.

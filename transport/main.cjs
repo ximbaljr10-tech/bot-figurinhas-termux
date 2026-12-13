@@ -15,7 +15,7 @@ const { hasPlaybackMetadata, recoverPlaybackMetadata } = require('./sticker-orig
 const createAntibot = require('./antibot-filter.cjs');
 const { createDubFlow } = require('./sticker-dub.cjs');
 const reportPoll = require('./report-poll.cjs');
-const { generate: renderQr } = require('qrcode-terminal');
+const qrcode = require('qrcode-terminal');
 
 const root = resolve(__dirname, '..');
 const state = resolve(process.env.YESTE_CPP_STATE || 'state');
@@ -93,46 +93,74 @@ const calls = new Map();
 const recentWelcomes = new Map();
 let shuttingDown = false;
 const pairing = process.env.PSEVENS_CONN_METHOD === 'pairing';
-const linkExpires = Number(process.env.PSEVENS_LINK_EXPIRES_AT) || Infinity;
-let linkEpoch = 0;
+let phone = process.env.PSEVENS_PHONE || '';
+let phonePrompt;
+let pairingReady = false;
+let pairingEpoch = 0;
+let attemptedEpoch;
 let codeRequest;
-let prompt;
-const canLink = () => !shuttingDown && !conn.authState.creds.registered && Date.now() < linkExpires;
+let pairingCode;
+let lastQr;
+const needsPairing = () => !shuttingDown && !conn.authState.creds.registered;
 
-function publishPrompt(kind, value) {
-  prompt = { kind, value };
-  if (!canLink()) return;
-  if (kind === 'PAIRING_CODE') console.info(`Código de pareamento: ${value}`);
-  else {
-    console.info('Escaneie o QR em Aparelhos conectados no WhatsApp.');
-    renderQr(value, { small: true });
-  }
+function askPhone() {
+  if (phonePrompt) return;
+  const input = readline.createInterface({input:process.stdin, output:process.stdout});
+  phonePrompt = input;
+  console.info('Digite seu número exatamente como está no WhatsApp, com o código do país e o DDD, tudo junto.');
+  input.setPrompt('Só números. Exemplo: 5511999999999 → ');
+  input.on('line', line => {
+    const number = line.trim();
+    if (!/^[1-9][0-9]{6,14}$/.test(number)) {
+      console.info('Confira o código do país, o DDD e o número. Digite tudo junto, sem espaços.');
+      input.prompt();
+      return;
+    }
+    phone = number;
+    input.close();
+    requestCode();
+  });
+  input.on('SIGINT', () => void stop(0));
+  input.on('close', () => { phonePrompt = undefined; });
+  input.prompt();
 }
 
 function requestCode() {
-  if (!pairing || !canLink() || codeRequest || prompt?.kind === 'PAIRING_CODE') return;
-  const epoch = linkEpoch;
-  const start = Date.now();
-  const request = (async () => {
-    try {
-      const code = await conn.requestPairingCode(process.env.PSEVENS_PHONE || '');
-      if (epoch !== linkEpoch || !canLink()) return;
-      if (typeof code !== 'string' || !/^[A-Z0-9]{4}[- ]?[A-Z0-9]{4}$/i.test(code)) {
-        throw new Error('PAIRING_CODE_INVALID_RESPONSE');
-      }
-      console.info('[YESTE_CPP_PAIR] Código confirmado em %d ms.', Date.now() - start);
-      publishPrompt('PAIRING_CODE',code);
-    } catch (error) {
-      if (epoch !== linkEpoch || !canLink()) return;
-      const reason = error?.code || error?.name || 'Error';
-      console.warn('[YESTE_CPP_PAIR] Solicitação recusada: %s (%d ms).', reason, Date.now() - start);
-      console.error('O WhatsApp não disponibilizou um código. Confira o número e tente novamente.');
-    }
-  })();
-  codeRequest = request;
-  void request.finally(() => {
-    if (codeRequest === request) codeRequest = undefined;
+  if (!pairing || !needsPairing() || !pairingReady || pairingCode ||
+      codeRequest || attemptedEpoch === pairingEpoch) return;
+  if (!phone) {
+    askPhone();
+    return;
+  }
+  const epoch = pairingEpoch;
+  attemptedEpoch = epoch;
+  console.info('Pedindo o código ao WhatsApp...');
+  codeRequest = conn.requestPairingCode(phone).then(code => {
+    if (epoch !== pairingEpoch || !needsPairing()) return;
+    const compact = typeof code === 'string' ? code.replace(/[- ]/g, '') : '';
+    if (!/^[A-Z0-9]{8}$/i.test(compact)) throw new Error('PAIRING_CODE_INVALID_RESPONSE');
+    pairingCode = compact.slice(0, 4) + '-' + compact.slice(4);
+    console.info(`\nCódigo de pareamento: ${pairingCode}`);
+    console.info('No WhatsApp, vá em Aparelhos conectados → Conectar um aparelho → Conectar com número de telefone.');
+    console.info('Deixe o Termux rodando. Aguardando você digitar o código no WhatsApp...');
+  }).catch(error => {
+    if (epoch !== pairingEpoch || !needsPairing()) return;
+    console.warn('[PAREAMENTO]', error?.code || error?.name || 'Error');
+    console.error('O WhatsApp não aceitou o pedido. Confira o número e rode ./ligar.sh de novo.');
+  }).finally(() => {
+    codeRequest = undefined;
+    if (epoch !== pairingEpoch) requestCode();
   });
+}
+
+function pairingAvailable(forceManual = false) {
+  pairingReady = true;
+  if (forceManual && pairingCode && needsPairing()) {
+    console.info('O WhatsApp pediu outro código. Aguarde o novo antes de confirmar.');
+    pairingCode = undefined;
+    ++pairingEpoch;
+  }
+  requestCode();
 }
 
 function emit(value) {
@@ -706,29 +734,38 @@ readline.createInterface({input:core.stdout}).on('line', async line => {
 
 conn.ev.on('connection.update', update => {
   if (update.connection === 'open' && conn.user?.id) {
-    ++linkEpoch;
-    prompt = undefined;
+    ++pairingEpoch;
+    pairingReady = false;
+    pairingCode = undefined;
+    lastQr = undefined;
+    phonePrompt?.close();
     console.info('WhatsApp conectado. Teste o comando de ping em um grupo.');
   } else if (update.connection === 'close') {
-    ++linkEpoch;
-    codeRequest = undefined;
-    if (prompt && Date.now() < linkExpires) console.log('[PSEVENS_LINK_RETRY]');
-    prompt = undefined;
+    ++pairingEpoch;
+    pairingReady = false;
+    lastQr = undefined;
     if (update.isLogout) {
       console.error('Sessão desconectada pelo WhatsApp.');
       void stop(1);
+    } else if (pairingCode && needsPairing()) {
+      console.info('O WhatsApp caiu. Reconectando e tentando manter o código.');
     }
   }
-  if (update.qr && canLink()) {
-    if (pairing) requestCode();
-    else if (prompt?.value !== update.qr) publishPrompt('QR',update.qr);
+  if (update.qr && needsPairing()) {
+    if (pairing) pairingAvailable();
+    else if (lastQr !== update.qr) {
+      lastQr = update.qr;
+      console.info('Escaneie o QR em Aparelhos conectados no WhatsApp.');
+      qrcode.generate(update.qr, { small: true });
+    }
   }
 });
-conn.ws.on('pairing.ready',requestCode);
+conn.ws.on('pairing.ready', pairingAvailable);
 
 async function stop(code) {
   if (shuttingDown) return;
   shuttingDown = true;
+  phonePrompt?.close();
   core.stdin.end();
   const timeout = setTimeout(() => { core.kill('SIGTERM'); process.exit(code); },5000);
   timeout.unref();
@@ -739,9 +776,5 @@ async function stop(code) {
 core.on('exit',code => void stop(code || 0));
 process.once('SIGINT',() => void stop(0));
 process.once('SIGTERM',() => void stop(0));
-if (Number.isFinite(linkExpires)) setTimeout(() => {
-  if (conn.connected || conn.authState.creds.registered) return;
-  console.error('O pareamento expirou. Execute ./ligar.sh codigo ou ./ligar.sh qr novamente.');
-  void stop(1);
-}, Math.max(0, linkExpires - Date.now())).unref();
+console.info('Conectando ao WhatsApp...');
 conn.connect().catch(error => console.error('WhatsApp:',error.message));
