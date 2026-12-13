@@ -1,15 +1,14 @@
-BOT DE FIGURINHAS COM ÁUDIO NO TERMUX
+BOT DE FIGURINHAS COM ÁUDIO  •  P7
 
-Crie figurinhas com áudio no WhatsApp usando seu celular Android.
-Você conecta sua conta do WhatsApp na primeira vez. O prefixo inicial é !
-Reserve cerca de 1,5 GB livres para instalar as ferramentas e compilar.
+Copie uma linha por vez. Cole no Termux e aperte Enter.
+Se preferir, use os botões em https://psevens.online/termux/
 
-1. PREPARAR O CELULAR
+1. INSTALAR O BOT
 
-Instale o Termux oficial pelo link abaixo.
+Baixe o Termux para Android.
 https://github.com/termux/termux-app#installation
 
-Abra o Termux e cole:
+Deixe cerca de 1,5 GB livres no celular. Abra o Termux e cole uma linha por vez.
 
 pkg install -y git
 cd "$HOME"
@@ -17,116 +16,87 @@ git clone https://github.com/ximbaljr10-tech/bot-figurinhas-termux.git
 cd bot-figurinhas-termux
 bash instalar.sh
 
-Se você baixou o arquivo bot-figurinhas-termux.tar.gz pelo site, pode instalar pelo arquivo usando estes comandos:
+Espere aparecer “Pronto”. Pode demorar alguns minutos.
+Para ligar, use o código abaixo.
 
-termux-setup-storage
-
-Aceite a permissão de armazenamento e cole:
-
-cd "$HOME"
-tar -xzf "$HOME/storage/downloads/bot-figurinhas-termux.tar.gz"
-cd "$HOME/bot-figurinhas-termux"
-bash instalar.sh
-
-O instalador compila o bot em C++. Na primeira vez isso pode levar alguns minutos. Espere aparecer “Pronto”.
-Se o download dos pacotes do Termux falhar, escolha outro repositório com termux-change-repo e rode bash instalar.sh de novo.
-
-2. CONECTAR COM CÓDIGO
-
-cd "$HOME/bot-figurinhas-termux"
 ./ligar.sh
 
-Digite seu número como está no WhatsApp, com o código do país e o DDD, tudo junto.
-Exemplo de formato no Brasil: 5511999999999.
-Quando o código aparecer, deixe o Termux rodando e abra o WhatsApp em
-Aparelhos conectados > Conectar um aparelho > Conectar com número de telefone.
-Digite o código e aguarde aparecer “WhatsApp conectado” no Termux.
+Digite o número do WhatsApp com o código do país e o DDD, tudo junto.
+Exemplo no Brasil  •  5511999999999
 
-Para usar QR em vez de código, rode ./ligar.sh qr e escaneie com outro aparelho.
-Depois de conectado, teste !ping e !s em um grupo. Com !s, responda a uma foto ou a um vídeo de até 30 segundos.
+No WhatsApp, toque em Aparelhos conectados > Conectar um aparelho.
+Escolha conectar com o número de telefone e digite o código do Termux.
+Espere aparecer “WhatsApp conectado”.
 
-3. MANTER RODANDO COM TMUX
+No grupo, responda a um vídeo de até 30 segundos com !s.
+Para ver os outros comandos, mande !menu.
 
-Se o bot estiver aberto fora do tmux, pare com Ctrl+C primeiro. Depois, cole:
 
-termux-wake-lock
-tmux new -s figurinhas
+2. ATUALIZAR O BOT
+
+Se o bot estiver aberto na tela, aperte Ctrl+C.
+Use os códigos abaixo se você instalou com o passo 1.
+Se aparecer erro, pare e chame o P7.
+
 cd "$HOME/bot-figurinhas-termux"
-./ligar.sh
+git pull --ff-only
+bash bot.sh atualizar
 
-Pra sair da tela mantendo o bot ligado, aperte Ctrl+B, solte e aperte D.
-Pra voltar, rode tmux attach -t figurinhas.
-Pra parar, volte à sessão e aperte Ctrl+C. Depois, termux-wake-unlock.
-O Android ainda pode suspender o Termux em segundo plano. Se isso acontecer, ajuste a bateria do app para permitir execução em segundo plano.
-Ao ligar de novo com ./ligar.sh, ele reaproveita o vínculo salvo em state/wa.sqlite.
+O bot vai ligar de novo. Teste !ping no grupo.
 
-4. CONFIGURAÇÃO OPCIONAL
+
+3. DEIXAR O BOT LIGADO
+
+Espere aparecer “WhatsApp conectado” e aperte Ctrl+C.
+
+cd "$HOME/bot-figurinhas-termux"
+bash bot.sh manter
+
+Teste !ping no grupo. Se o bot responder, pode sair da tela do Termux.
+Evite fechar o Termux à força. O celular pode gastar mais bateria.
+Se reiniciar o celular, abra o Termux e repita os dois códigos desta parte.
+Se faltar o arquivo bot.sh, atualize pelo passo 2.
+Quando quiser desligar, use bash bot.sh parar na pasta do bot.
+
+
+4. EDITAR COM IA
+
+Se o bot estiver aberto na tela, aperte Ctrl+C.
+
+cd "$HOME/bot-figurinhas-termux"
+pkg install -y codex
+codex
+
+Entre com sua conta do ChatGPT. Escreva o que quer mudar.
+Exemplo de pedido
+
+Troque só a mensagem de espera da figurinha para “Já tô fazendo sua fig!”. Prepare o bot para usar a mudança e confira se deu certo.
+
+Confira o que mudou. Digite /exit para sair da IA e cole no Termux.
+
+bash bot.sh reiniciar
+
+
+DEU ERRO? CHAMAR P7
+https://wa.me/5541991396366
+
+
+OUTRAS OPÇÕES
+
+Para conectar pelo QR com outro aparelho, use ./ligar.sh qr na pasta do bot.
+Para mudar o prefixo ou adicionar um dono, use uma linha por vez.
 
 cd "$HOME/bot-figurinhas-termux"
 cp -n bot.conf.exemplo bot.conf
 nano bot.conf
 
-O arquivo permite trocar o prefixo e acrescentar donos.
-As figurinhas com som, os jogos e a moderação são locais. Comandos de moderação no WhatsApp podem exigir que o bot seja admin. Digite !menu no grupo para ver os comandos.
-Para reenquadrar figurinhas, use !cortar ou !amassar. O pacote funciona sem conta no painel e sem chave das APIs do PSevens.
+Se preferir instalar pelo arquivo do site, use os códigos abaixo no lugar da instalação do passo 1. Aceite a permissão de armazenamento quando o celular pedir.
 
-5. ATUALIZAR PELO GITHUB
-https://psevens.online/termux/#atualizar
-
-Use este passo se você instalou com git clone. Se ligou com ./ligar.sh, pare com Ctrl+C.
-
+termux-setup-storage
+cd "$HOME"
+tar -xzf "$HOME/storage/downloads/bot-figurinhas-termux.tar.gz"
 cd "$HOME/bot-figurinhas-termux"
-git status --short
-
-Se aparecerem arquivos alterados, guarde suas edições antes de prosseguir.
-Se usa PM2, rode pm2 stop p7bot antes de baixar a atualização.
-Rode um comando por vez e pare se aparecer erro.
-
-git pull --ff-only
 bash instalar.sh
-
-Quando aparecer “Pronto”, escolha só uma forma de ligar.
-No Termux ou tmux
 ./ligar.sh
 
-No PM2
-pm2 restart ecosystem.config.js
-
-A atualização mantém state/ e bot.conf. Teste !ping no grupo.
-
-6. RODAR EM SEGUNDO PLANO COM PM2
-https://psevens.online/termux/#pm2
-
-Se já usava uma versão sem ecosystem.config.js, atualize primeiro.
-Depois de “WhatsApp conectado”, aperte Ctrl+C pra parar a sessão manual.
-Use só um gerenciador por vez. Cole um comando de cada vez.
-
-cd "$HOME/bot-figurinhas-termux"
-npm install -g pm2@latest
-termux-fix-shebang "$(realpath "$(command -v pm2)")"
-termux-wake-lock
-pm2 start ecosystem.config.js
-pm2 status p7bot
-
-Confira se aparece “online” e teste !ping no grupo. Pode minimizar o Termux.
-Se o Android encerrar o Termux, o PM2 também pode parar. Permita a execução em segundo plano.
-Ao reabrir o Termux, entre na pasta do bot e repita os passos a partir de termux-wake-lock.
-Para ver os registros, use pm2 logs p7bot. Ctrl+C sai dos registros.
-Para parar, use pm2 stop p7bot e depois termux-wake-unlock para economizar bateria.
-Se precisar conectar o WhatsApp de novo, pare o bot no PM2 e siga a seção 2.
-
-7. EDITAR O BOT COM IA
-https://psevens.online/termux/#ia
-
-Abra outra sessão do Termux.
-
-pkg install -y codex
-cd "$HOME/bot-figurinhas-termux"
-codex
-
-Entre com sua conta do ChatGPT. Confira a pasta e revise as alterações.
-Exemplo de pedido para colar dentro do Codex
-
-Troque só a mensagem de espera da figurinha para “Já tô fazendo sua fig!”. Recompile com make e confira se deu certo. Não leia a pasta state nem o bot.conf.
-
-Saia com /exit. No PM2, use pm2 restart p7bot. Se ligou manualmente, use Ctrl+C na sessão do bot e rode ./ligar.sh novamente.
+A instalação por arquivo não recebe atualizações pelo passo 2.

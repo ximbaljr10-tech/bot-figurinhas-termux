@@ -19,9 +19,13 @@ pkg-config --exists libcurl openssl libwebp libwebpdemux libwebpmux sqlite3
 
 compiler=${CXX:-clang++}
 if ! command -v "$compiler" >/dev/null 2>&1; then compiler=g++; fi
-printf '\nCompilando o bot em C++. Na primeira instalação isso pode levar alguns minutos.\n'
+printf '\nPreparando o bot. Isso pode levar alguns minutos.\n'
 make -j"${YESTE_BUILD_JOBS:-2}" CXX="$compiler"
 npm --prefix transport ci --omit=dev --ignore-scripts --no-audit --no-fund
 ./build/yeste-cpp --check
 node transport/main.cjs --check
-printf '\nPronto. Rode ./ligar.sh para conectar seu WhatsApp.\n'
+if [[ ${P7_ATUALIZANDO:-0} == 1 ]]; then
+  printf '\nAtualização pronta. Ligando o bot…\n'
+else
+  printf '\nPronto. Rode ./ligar.sh para conectar seu WhatsApp.\n'
+fi
