@@ -1,0 +1,532 @@
+[
+  {
+    "plvr": "gato",
+    "tema": "animal",
+    "dica": "Mia e gosta de dormir."
+  },
+  {
+    "plvr": "cachorro",
+    "tema": "animal",
+    "dica": "Late e é conhecido como amigo das pessoas."
+  },
+  {
+    "plvr": "brasil",
+    "tema": "países",
+    "dica": "País onde ficam o Rio de Janeiro e a Amazônia."
+  },
+  {
+    "plvr": "basquete",
+    "tema": "Esporte",
+    "dica": "Esporte em que a bola deve entrar na cesta."
+  },
+  {
+    "plvr": "girafa",
+    "tema": "animal",
+    "dica": "Animal de pescoço bem comprido."
+  },
+  {
+    "plvr": "vingadores",
+    "tema": "cinema",
+    "dica": "Equipe de super-heróis da Marvel."
+  },
+  {
+    "plvr": "pirulito",
+    "tema": "doces",
+    "dica": "Doce preso em um palito."
+  },
+  {
+    "plvr": "dragão",
+    "tema": "lendas e mitologia",
+    "dica": "Criatura de histórias que costuma soltar fogo."
+  },
+  {
+    "plvr": "flores",
+    "tema": "natureza",
+    "dica": "Crescem nas plantas e podem ser coloridas."
+  },
+  {
+    "plvr": "jabuticaba",
+    "tema": "frutas",
+    "dica": "Fruta pequena e escura que cresce no tronco da árvore."
+  },
+  {
+    "plvr": "laranja",
+    "tema": "fruta",
+    "dica": "Fruta cítrica que também é nome de uma cor."
+  },
+  {
+    "plvr": "tucano",
+    "tema": "animal",
+    "dica": "uma ave que tem um grande bico"
+  },
+  {
+    "plvr": "xícara",
+    "tema": "utensílios",
+    "dica": "bom para tomar um chá"
+  },
+  {
+    "plvr": "amarelo",
+    "tema": "Cores",
+    "dica": "Cor de uma banana madura."
+  },
+  {
+    "plvr": "ônibus",
+    "tema": "transporte",
+    "dica": "Veículo grande que leva várias pessoas."
+  },
+  {
+    "plvr": "lápis",
+    "tema": "ultilidade publica",
+    "dica": "tem na escola"
+  },
+  {
+    "plvr": "relógio",
+    "tema": "ultidade publica",
+    "dica": "Objeto usado para ver as horas."
+  },
+  {
+    "plvr": "praia",
+    "tema": "lugares",
+    "dica": "Lugar com areia perto do mar."
+  },
+  {
+    "plvr": "cozinha",
+    "tema": "compartimento de uma residência",
+    "dica": "Lugar da casa onde preparamos comida."
+  },
+  {
+    "plvr": "limão",
+    "tema": "frutas",
+    "dica": "Fruta azeda usada para fazer limonada."
+  },
+  {
+    "plvr": "mãe",
+    "tema": "familia",
+    "dica": "Pessoa que pode celebrar o Dia das Mães."
+  },
+  {
+    "plvr": "dormir",
+    "tema": "dia a dia",
+    "dica": "Descansar com os olhos fechados à noite."
+  },
+  {
+    "plvr": "avião",
+    "tema": "modo de transporte",
+    "dica": "Transporte que voa pelo céu."
+  },
+  {
+    "plvr": "pão",
+    "tema": "alimentos",
+    "dica": "Alimento comum no café da manhã."
+  },
+  {
+    "plvr": "formiga",
+    "tema": "insetos",
+    "dica": "Inseto pequeno que vive em colônias."
+  },
+  {
+    "plvr": "bolo",
+    "tema": "confeitaria",
+    "dica": "costuma a ser servido em aniversários"
+  },
+  {
+    "plvr": "azul",
+    "tema": "cores",
+    "dica": "Cor comum do céu em um dia claro."
+  },
+  {
+    "plvr": "vulcão",
+    "tema": "montanhas",
+    "dica": "Montanha que pode soltar lava."
+  },
+  {
+    "plvr": "vermelho",
+    "tema": "cores",
+    "dica": "Cor de um morango maduro."
+  },
+  {
+    "plvr": "carinho",
+    "tema": "gestos",
+    "dica": "Gesto de cuidado e afeto."
+  },
+  {
+    "plvr": "titanic",
+    "tema": "filmes",
+    "dica": "Nome de um famoso navio que afundou."
+  },
+  {
+    "plvr": "borboleta",
+    "tema": "natureza",
+    "dica": "Inseto colorido que nasce de uma lagarta."
+  },
+  {
+    "plvr": "banheiro",
+    "tema": "compartimento de uma residência",
+    "dica": "Lugar da casa onde tomamos banho."
+  },
+  {
+    "plvr": "bahia",
+    "tema": "lugares",
+    "dica": "Estado brasileiro onde fica Salvador."
+  },
+  {
+    "plvr": "manga",
+    "tema": "frutas",
+    "dica": "Fruta doce, geralmente amarela ou laranja por dentro."
+  },
+  {
+    "plvr": "barbie",
+    "tema": "brinquedos",
+    "dica": "Boneca famosa que também virou filme."
+  },
+  {
+    "plvr": "goiabada",
+    "tema": "doces",
+    "dica": "Doce feito de goiaba."
+  },
+  {
+    "plvr": "tomada",
+    "tema": "dispositivos",
+    "dica": "onde você coloca seu carregador do celular"
+  },
+  {
+    "plvr": "amora",
+    "tema": "frutas",
+    "dica": "Fruta pequena e escura que pode manchar os dedos."
+  },
+  {
+    "plvr": "acerola",
+    "tema": "frutas",
+    "dica": "Fruta pequena e vermelha, rica em vitamina C."
+  },
+  {
+    "plvr": "macarrão",
+    "tema": "comidas",
+    "dica": "é um tipo de massa alimentícia"
+  },
+  {
+    "plvr": "primavera",
+    "tema": "estação do ano",
+    "dica": "Estação do ano em que muitas flores aparecem."
+  },
+  {
+    "plvr": "outono",
+    "tema": "estação do ano",
+    "dica": "Estação do ano depois do verão."
+  },
+  {
+    "plvr": "cartas",
+    "tema": "jogo",
+    "dica": "tem no baralho"
+  },
+  {
+    "plvr": "batedeira",
+    "tema": "eletro-domestico",
+    "dica": "Aparelho usado para misturar massa de bolo."
+  },
+  {
+    "plvr": "pastel",
+    "tema": "alimentos",
+    "dica": "Salgado frito muito vendido em feiras."
+  },
+  {
+    "plvr": "carro",
+    "tema": "automóveis",
+    "dica": "tem 4 rodas"
+  },
+  {
+    "plvr": "cavalo",
+    "tema": "animais",
+    "dica": "tem 4 patas e pode te levar para passear montado nele"
+  },
+  {
+    "plvr": "uva",
+    "tema": "frutas",
+    "dica": "tem roxa e tem verde"
+  },
+  {
+    "plvr": "professor",
+    "tema": "profissão",
+    "dica": "ja te deu aula"
+  },
+  {
+    "plvr": "boné",
+    "tema": "acessório de uso pessoal",
+    "dica": "Acessório que usamos na cabeça para proteger do sol."
+  },
+  {
+    "plvr": "xadrez",
+    "tema": "jogo",
+    "dica": "Jogo de tabuleiro com rei, rainha e peões."
+  },
+  {
+    "plvr": "elefante",
+    "tema": "animal",
+    "dica": "Animal grande que tem tromba."
+  },
+  {
+    "plvr": "banana",
+    "tema": "frutas",
+    "dica": "Fruta amarela que os macacos adoram nos desenhos."
+  },
+  {
+    "plvr": "chaveiro",
+    "tema": "objeto",
+    "dica": "guarda chaves"
+  },
+  {
+    "plvr": "guitarra",
+    "tema": "instrumento musical",
+    "dica": "possui cordas"
+  },
+  {
+    "plvr": "montanha",
+    "tema": "geografia",
+    "dica": "Parte bem alta do terreno que pode ser escalada."
+  },
+  {
+    "plvr": "rosa",
+    "tema": "flores",
+    "dica": "Flor conhecida por seus espinhos."
+  },
+  {
+    "plvr": "futebol",
+    "tema": "esporte",
+    "dica": "Esporte jogado com bola e gols."
+  },
+  {
+    "plvr": "computador",
+    "tema": "tecnologia",
+    "dica": "usado para trabalhar e se divertir"
+  },
+  {
+    "plvr": "óculos",
+    "tema": "acessório",
+    "dica": "Acessório usado para ajudar a enxergar."
+  },
+  {
+    "plvr": "aranha",
+    "tema": "animal",
+    "dica": "tece teias"
+  },
+  {
+    "plvr": "pizza",
+    "tema": "comida",
+    "dica": "Comida redonda e assada, dividida em fatias."
+  },
+  {
+    "plvr": "teclado",
+    "tema": "tecnologia",
+    "dica": "usado para digitar"
+  },
+  {
+    "plvr": "rio",
+    "tema": "geografia",
+    "dica": "Água corrente que atravessa a paisagem."
+  },
+  {
+    "plvr": "girassol",
+    "tema": "flores",
+    "dica": "Flor grande e amarela que lembra o sol."
+  },
+  {
+    "plvr": "bateria",
+    "tema": "instrumento musical",
+    "dica": "produz som com batidas"
+  },
+  {
+    "plvr": "deserto",
+    "tema": "geografia",
+    "dica": "Lugar muito seco com pouca chuva."
+  },
+  {
+    "plvr": "chocolate",
+    "tema": "doces",
+    "dica": "Doce feito de cacau."
+  },
+  {
+    "plvr": "pintor",
+    "tema": "profissão",
+    "dica": "cria arte visual"
+  },
+  {
+    "plvr": "espada",
+    "tema": "objeto",
+    "dica": "arma de lâmina longa"
+  },
+  {
+    "plvr": "violino",
+    "tema": "instrumento musical",
+    "dica": "Instrumento de cordas tocado com arco."
+  },
+  {
+    "plvr": "oceano",
+    "tema": "geografia",
+    "dica": "Grande extensão de água salgada."
+  },
+  {
+    "plvr": "abelha",
+    "tema": "animal",
+    "dica": "Inseto que produz mel."
+  },
+  {
+    "plvr": "escritor",
+    "tema": "profissão",
+    "dica": "cria histórias e livros"
+  },
+  {
+    "plvr": "bicicleta",
+    "tema": "meio de transporte",
+    "dica": "Veículo com duas rodas movido por pedais."
+  },
+  {
+    "plvr": "espelho",
+    "tema": "objeto",
+    "dica": "reflete a imagem"
+  },
+  {
+    "plvr": "estrela",
+    "tema": "astronomia",
+    "dica": "Brilha no céu à noite."
+  },
+  {
+    "plvr": "anjo",
+    "tema": "seres mitológicos",
+    "dica": "Personagem com asas em muitas histórias."
+  },
+  {
+    "plvr": "piano",
+    "tema": "instrumento musical",
+    "dica": "possui teclas"
+  },
+  {
+    "plvr": "jardineiro",
+    "tema": "profissão",
+    "dica": "cuida de plantas e jardins"
+  },
+  {
+    "plvr": "trem",
+    "tema": "meio de transporte",
+    "dica": "circula sobre trilhos"
+  },
+  {
+    "plvr": "abacaxi",
+    "tema": "frutas",
+    "dica": "Fruta de casca espinhosa e coroa de folhas."
+  },
+  {
+    "plvr": "lago",
+    "tema": "geografia",
+    "dica": "pequena extensão de água"
+  },
+  {
+    "plvr": "papagaio",
+    "tema": "animal",
+    "dica": "imita sons"
+  },
+  {
+    "plvr": "médico",
+    "tema": "profissão",
+    "dica": "Profissional que cuida da saúde das pessoas."
+  },
+  {
+    "plvr": "telefone",
+    "tema": "tecnologia",
+    "dica": "usado para comunicação"
+  },
+  {
+    "plvr": "caverna",
+    "tema": "geografia",
+    "dica": "cavidade natural"
+  },
+  {
+    "plvr": "hamburguer",
+    "tema": "comida",
+    "dica": "Sanduíche com pão e carne."
+  },
+  {
+    "plvr": "pintura",
+    "tema": "arte",
+    "dica": "expressão visual"
+  },
+  {
+    "plvr": "costureira",
+    "tema": "profissão",
+    "dica": "confecciona roupas"
+  },
+  {
+    "plvr": "barco",
+    "tema": "meio de transporte",
+    "dica": "navega na água"
+  },
+  {
+    "plvr": "melancia",
+    "tema": "frutas",
+    "dica": "fruta suculenta"
+  },
+  {
+    "plvr": "piloto",
+    "tema": "profissão",
+    "dica": "controla veículos"
+  },
+  {
+    "plvr": "fotografia",
+    "tema": "arte",
+    "dica": "Imagem registrada com uma câmera."
+  },
+  {
+    "plvr": "gravidade",
+    "tema": "Física",
+    "dica": "Força que mantém nossos pés no chão."
+  },
+  {
+    "plvr": "célula",
+    "tema": "Biologia",
+    "dica": "Pequena parte que forma os seres vivos."
+  },
+  {
+    "plvr": "energia",
+    "tema": "Física",
+    "dica": "Precisamos dela para acender a luz ou correr."
+  },
+  {
+    "plvr": "empatia",
+    "tema": "Psicologia",
+    "dica": "Capacidade de entender o sentimento de outra pessoa."
+  },
+  {
+    "plvr": "sonho",
+    "tema": "Subconsciente",
+    "dica": "História que pode aparecer enquanto dormimos."
+  },
+  {
+    "plvr": "cabeça",
+    "tema": "Curiosidades",
+    "dica": "Parte do corpo onde fica o cérebro."
+  },
+  {
+    "plvr": "corrida",
+    "tema": "Educação Física",
+    "dica": "Esporte em que as pessoas tentam chegar primeiro."
+  },
+  {
+    "plvr": "respiração",
+    "tema": "Fisiologia",
+    "dica": "O ato de puxar e soltar o ar."
+  },
+  {
+    "plvr": "mente",
+    "tema": "Consciência",
+    "dica": "Onde pensamos, imaginamos e lembramos."
+  },
+  {
+    "plvr": "presidente",
+    "tema": "Cargos",
+    "dica": "Pessoa eleita para governar um país."
+  },
+  {
+    "plvr": "ginástica",
+    "tema": "Educação Física",
+    "dica": "Atividade física com exercícios e movimentos."
+  }
+]

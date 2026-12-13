@@ -1,0 +1,18 @@
+{
+  "dependencies": {
+    "@zapo-js/store-sqlite": "1.3.0",
+    "file-type": "16.5.3",
+    "mime-types": "3.0.2",
+    "node-fetch": "2.7.0",
+    "undici": "8.14.0",
+    "zapo-js": "1.12.2",
+    "node-webpmux": "3.2.1",
+    "qrcode-terminal": "0.12.0"
+  },
+  "name": "yeste-cpp-termux-transport",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.19.0"
+  }
+}

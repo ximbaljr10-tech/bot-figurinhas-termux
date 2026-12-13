@@ -1,0 +1,70 @@
+BOT DE FIGURINHAS COM ÁUDIO NO TERMUX
+
+Crie figurinhas com áudio no WhatsApp usando seu celular Android.
+Você conecta sua conta do WhatsApp na primeira vez. O prefixo inicial é !
+Reserve cerca de 1,5 GB livres para instalar as ferramentas e compilar.
+
+1. PREPARAR O CELULAR
+
+Instale o Termux oficial pelo link abaixo.
+https://github.com/termux/termux-app#installation
+
+Abra o Termux e cole:
+
+pkg install -y git
+cd "$HOME"
+git clone https://github.com/ximbaljr10-tech/bot-figurinhas-termux.git
+cd bot-figurinhas-termux
+bash instalar.sh
+
+Se você baixou o arquivo bot-figurinhas-termux.tar.gz pelo site, pode instalar pelo arquivo usando estes comandos:
+
+termux-setup-storage
+
+Aceite a permissão de armazenamento e cole:
+
+cd "$HOME"
+tar -xzf "$HOME/storage/downloads/bot-figurinhas-termux.tar.gz"
+cd "$HOME/bot-figurinhas-termux"
+bash instalar.sh
+
+O instalador prepara o bot. Espere aparecer a mensagem “Pronto” antes de seguir.
+Se o download dos pacotes do Termux falhar, escolha outro repositório com termux-change-repo e rode bash instalar.sh de novo.
+
+2. CONECTAR COM CÓDIGO
+
+cd "$HOME/bot-figurinhas-termux"
+./ligar.sh codigo
+
+Digite o número do WhatsApp com DDI e DDD. No Brasil, comece com 55.
+Deixe o Termux aberto. Quando aparecer o código, entre no WhatsApp em
+Aparelhos conectados > Conectar um aparelho > Conectar com número de telefone.
+Digite o código mostrado no Termux.
+
+Para usar QR em vez de código, rode ./ligar.sh qr e escaneie com outro aparelho.
+Depois de conectado, teste !ping e !s em um grupo. Com !s, responda a uma foto ou a um vídeo de até 30 segundos.
+
+3. MANTER RODANDO DEPOIS DE SAIR DA TELA
+
+Se o bot estiver aberto fora do tmux, pare com Ctrl+C primeiro. Depois, cole:
+
+termux-wake-lock
+tmux new -s figurinhas
+cd "$HOME/bot-figurinhas-termux"
+./ligar.sh
+
+Pra sair da tela mantendo o bot ligado, aperte Ctrl+B, solte e aperte D.
+Pra voltar, rode tmux attach -t figurinhas.
+Pra parar, volte à sessão e aperte Ctrl+C. Depois, termux-wake-unlock.
+O Android ainda pode suspender o Termux em segundo plano. Se isso acontecer, ajuste a bateria do app para permitir execução em segundo plano.
+Ao ligar de novo com ./ligar.sh, ele reaproveita o vínculo salvo em state/wa.sqlite.
+
+4. CONFIGURAÇÃO OPCIONAL
+
+cd "$HOME/bot-figurinhas-termux"
+cp -n bot.conf.exemplo bot.conf
+nano bot.conf
+
+O arquivo permite trocar o prefixo e acrescentar donos.
+As figurinhas com som, os jogos e a moderação são locais. Comandos de moderação no WhatsApp podem exigir que o bot seja admin. Digite !menu no grupo para ver os comandos.
+Para reenquadrar figurinhas, use !cortar ou !amassar. O pacote funciona sem conta no painel e sem chave das APIs do PSevens.

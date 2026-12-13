@@ -1,0 +1,4 @@
+# Copie para bot.conf se quiser configurar. Edite somente o seu arquivo.
+export YESTE_PREFIX='!'
+# Dono extra, se precisar. O número usado para parear já pode enviar comandos.
+# export YESTE_OWNERS='55NUMERO@s.whatsapp.net,SEULID@lid'

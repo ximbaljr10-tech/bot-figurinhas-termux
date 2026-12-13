@@ -1,0 +1,11 @@
+/build/
+/state/
+/.auth-zapo/
+/transport/node_modules/
+/bot.conf
+.env
+.env.*
+*.key
+*.sqlite
+*.sqlite-*
+pix.txt
