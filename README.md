@@ -20,6 +20,6 @@ Na primeira instalação, o Termux pode levar alguns minutos preparando o bot. Q
 
 - [Atualizar o bot](https://psevens.online/termux/#atualizar) pelo celular.
 - [Deixar o bot ligado](https://psevens.online/termux/#ligado) depois de conectar o WhatsApp.
-- [Editar com IA](https://psevens.online/termux/#ia) pelo Codex no Termux.
+- [Editar com ChatGPT](https://psevens.online/termux/#ia) pelo Codex no Termux.
 
 O [guia em TXT](INSTALAR-TERMUX.txt) explica como usar QR, escolher o prefixo e manter o bot rodando em segundo plano.

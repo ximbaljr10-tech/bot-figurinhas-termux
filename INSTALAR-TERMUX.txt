@@ -59,7 +59,7 @@ Se faltar o arquivo bot.sh, atualize pelo passo 2.
 Quando quiser desligar, use bash bot.sh parar na pasta do bot.
 
 
-4. EDITAR COM IA
+4. EDITAR COM CHATGPT
 
 Se o bot estiver aberto na tela, aperte Ctrl+C.
 
