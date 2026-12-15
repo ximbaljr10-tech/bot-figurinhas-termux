@@ -10,3 +10,4 @@
 *.sqlite-*
 pix.txt
 /instalacao.log
+/painel/node_modules/

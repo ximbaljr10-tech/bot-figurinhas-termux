@@ -3,6 +3,8 @@
 #include <chrono>
 #include <filesystem>
 #include <string>
+#include <mutex>
+#include <set>
 #include <vector>
 
 using Json = nlohmann::json;
@@ -31,8 +33,25 @@ struct Temp {
 };
 
 struct Config {
-    const Text prefix = env("YESTE_PREFIX", "!");
-    const Text owners = env("YESTE_OWNERS");
+private:
+    mutable std::mutex settingsMutex;
+    Text commandPrefix = env("YESTE_PREFIX", "!");
+    Text ownerList = env("YESTE_OWNERS");
+    std::set<Text> disabled;
+public:
+    Text prefix() const { std::lock_guard guard(settingsMutex); return commandPrefix; }
+    Text owners() const { std::lock_guard guard(settingsMutex); return ownerList; }
+    bool off(const Text& feature) const { std::lock_guard guard(settingsMutex); return disabled.contains(feature); }
+    void configure(const Json& values) {
+        auto next = values.at("disabled").get<std::set<Text>>();
+        auto sign = values.at("prefix").get<Text>();
+        auto extra = values.at("owners").get<Text>();
+        if (sign.empty() || sign.size()>5 || sign.find_first_of(" \t\n\r")!=Text::npos) throw InputError("Prefixo inválido");
+        std::lock_guard guard(settingsMutex);
+        commandPrefix.swap(sign);
+        ownerList.swap(extra);
+        disabled.swap(next);
+    }
     const fs::path state = fs::absolute(env("YESTE_CPP_STATE", "state"));
     const fs::path renderer = fs::absolute(env("YESTE_WEBP_BIN", "build/yeste-webp"));
     const fs::path videoRenderer = fs::absolute(env("YESTE_WEBP_VIDEO_BIN", "build/yeste-webp-video"));

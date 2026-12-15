@@ -1,6 +1,6 @@
 'use strict';
 
-const { readFile, rename, stat, unlink, writeFile } = require('node:fs/promises');
+const { readFile, stat } = require('node:fs/promises');
 const { join } = require('node:path');
 
 function normalize(value) {
@@ -29,7 +29,7 @@ function uniquePhrases(values) {
     });
 }
 
-module.exports = function createAntibot({ conn, state, normalizeUserJid, participantJids, prefix = '!' }) {
+module.exports = function createAntibot({ conn, state, normalizeUserJid, participantJids, saveFilter, prefix = '!' }) {
   const file = join(state, 'groups.json');
   const owners = new Set(String(process.env.YESTE_OWNERS || '').split(',').map(normalizeUserJid).filter(Boolean));
   let cached = {};
@@ -52,19 +52,12 @@ module.exports = function createAntibot({ conn, state, normalizeUserJid, partici
     return cached;
   }
 
-  function save(mutator) {
+  function save(chat, mutator) {
     mutation = mutation.catch(() => {}).then(async () => {
       const groups = await load(true);
       await mutator(groups);
-      const pending = `${file}.${process.pid}.${Date.now()}.antibot-pending`;
-      try {
-        await writeFile(pending, `${JSON.stringify(groups, null, 2)}\n`, { mode: 0o600, flag: 'wx' });
-        await rename(pending, file);
-      } finally {
-        await unlink(pending).catch(() => {});
-      }
-      cached = groups;
-      cachedMtime = (await stat(file)).mtimeMs;
+      await saveFilter(chat, groups[chat].antibot);
+      cachedMtime = -1;
     });
     return mutation;
   }
@@ -119,7 +112,7 @@ module.exports = function createAntibot({ conn, state, normalizeUserJid, partici
       const enabled = /^(?:1|on|ativar)$/i.test(argument) ? true
         : /^(?:0|off|desativar)$/i.test(argument) ? false
         : !Boolean(current?.active);
-      await save(data => {
+      await save(chat, data => {
         const group = data[chat] ||= {};
         group.antibot = { active: enabled, frases: uniquePhrases(group.antibot?.frases) };
       });
@@ -131,7 +124,7 @@ module.exports = function createAntibot({ conn, state, normalizeUserJid, partici
       return true;
     }
     let changed = false;
-    await save(data => {
+    await save(chat, data => {
       const group = data[chat] ||= {};
       const old = uniquePhrases(group.antibot?.frases);
       if (name === 'addantibot') {
@@ -184,7 +177,12 @@ module.exports = function createAntibot({ conn, state, normalizeUserJid, partici
     return true;
   }
 
-  return { handle, hasPhrase, normalize };
+  function configure(settings) {
+    prefix=settings.prefix;
+    owners.clear();
+    for (const jid of settings.owners.split(',').map(normalizeUserJid).filter(Boolean)) owners.add(jid);
+  }
+  return { handle, hasPhrase, normalize, configure };
 };
 
 module.exports.normalize = normalize;

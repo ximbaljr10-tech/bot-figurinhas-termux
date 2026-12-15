@@ -47,7 +47,7 @@ void Games::move(const Json& event, const Text& text, bool enabled) {
     const auto quote=event.find("quote");
     if (!text.empty() && text.size()<=80 && quote!=event.end() && quote->is_object() &&
         quote->value("forca",false) && fs::exists(cfg.state/"games"/(chat+".forca.json"))) {
-        execute(event,"r-f",text,cfg.prefix,enabled);
+        execute(event,"r-f",text,cfg.prefix(),enabled);
         return;
     }
     const auto move = lower(text);
@@ -55,7 +55,7 @@ void Games::move(const Json& event, const Text& text, bool enabled) {
         move != "s" && move != "sim" && move != "ok" && move != "n" &&
         move != "não" && move != "nao" && move != "no") return;
     if (fs::exists(cfg.state/"games"/(chat+".velha.json")))
-        execute(event,"move",move,cfg.prefix,enabled);
+        execute(event,"move",move,cfg.prefix(),enabled);
 }
 
 void Games::execute(const Json& event, const Text& command, const Text& arg, const Text& prefix, bool enabled) {
@@ -87,7 +87,7 @@ void Games::execute(const Json& event, const Text& command, const Text& arg, con
         admin = result.value("admin",false);
         if (!admin) {
             for (const auto& id : result.value("ids",std::vector<Text>{})) {
-                if (cfg.owners == id || (","+cfg.owners+",").find(","+id+",") != Text::npos) admin = true;
+                if (cfg.owners() == id || (","+cfg.owners()+",").find(","+id+",") != Text::npos) admin = true;
             }
         }
     }

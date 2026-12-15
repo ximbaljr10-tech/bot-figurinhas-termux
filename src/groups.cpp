@@ -116,7 +116,7 @@ Groups::Groups(const Config& config, Transport& transport) : cfg(config), wa(tra
 
 bool Groups::owner(const Json& actor) const {
     const auto ids = actor.value("ids", std::vector<Text>{});
-    std::istringstream names(cfg.owners);
+    std::istringstream names(cfg.owners());
     for (Text name; std::getline(names, name, ',');) {
         name = trim(name);
         if (!name.empty() && std::find(ids.begin(), ids.end(), name) != ids.end()) return true;
@@ -142,6 +142,41 @@ Json Groups::state(const Text& chat) {
     std::lock_guard guard(lock);
     return rules.value(chat, Json::object());
 }
+// The local panel uses the same lock and atomic writer as chat commands.
+// Only publish editable fields, never participant lists or moderation records.
+Json Groups::panel(const Json& input) {
+    auto chat = input.at("chat").get<Text>();
+    if (!group(chat) || chat.size() > 64 || chat.size()<=5 ||
+        chat.find_first_not_of("0123456789-") != chat.size()-5) throw InputError("Grupo inválido");
+    static const std::set<Text> flags{"autosticker","bemvindo","antilink","brincadeiras","anticall2","antichatvoice","antistatus"};
+    // Only the internal filter sends this event. Keep groups.json single-writer.
+    if (input.contains("antibot")) {
+        const auto& filter=input.at("antibot");
+        if (!filter.is_object() || !filter.at("active").is_boolean() || !filter.at("frases").is_array())
+            throw InputError("Filtro inválido");
+        update(chat,[&](Json& policy){policy["antibot"]=filter;});
+        return Json::object();
+    }
+    if (input.contains("patch")) {
+        const auto& patch = input.at("patch");
+        if (!patch.is_object()) throw InputError("Configuração inválida");
+        update(chat, [&](Json& policy) {
+            for (auto& [key, value] : patch.items()) {
+                if (flags.contains(key) && value.is_boolean()) policy[key]=value;
+                else if (key=="legendabv" && value.is_string() && value.get_ref<const Text&>().size()<=1800) {
+                    if (value=="") policy.erase(key);
+                    else policy[key]=value;
+                } else throw InputError("Opção inválida");
+            }
+        });
+    }
+    const auto policy = state(chat);
+    Json result = {{"legendabv",policy.value("legendabv",Text{})},
+                   {"multiprefix",policy.value("multiprefix",false)}};
+    for (const auto& key : flags) result[key]=policy.value(key,false);
+    return result;
+}
+
 Json Groups::floodStrike(const Json& event) {
     const auto chat = event.value("chat",Text{});
     const auto messageId = event.value("messageId",Text{});
@@ -198,7 +233,7 @@ Json Groups::reportApproved(const Json& event) {
         std::to_string(deleted) + "*.\n" +
         (pendingRemoval ? "*Limite atingido:* a pessoa fica mutada e será removida em *15 minutos*.\n"
                         : "A pessoa permanece no grupo.\n") +
-        "Um admin pode reverter respondendo a esta mensagem com *" + cfg.prefix +
+        "Um admin pode reverter respondendo a esta mensagem com *" + cfg.prefix() +
         "reverterdn*" + (pendingRemoval ? " antes da remoção." : ".");
     const auto result = wa.request({{"op","text"},{"chat",chat},{"id",pollId},{"text",message},
         {"mentions",Json::array({mention})}});
@@ -385,9 +420,9 @@ Json Groups::reportAnnul(const Json& event) {
     return {{"applied",true},{"messageId",firstMessageId},{"votersWarned",outcomes.size()}};
 }
 std::vector<Text> Groups::prefixes(const Text& chat) {
-    if (!group(chat)) return {cfg.prefix};
+    if (!group(chat)) return {cfg.prefix()};
     const auto policy = state(chat);
-    if (!policy.value("multiprefix",false)) return {cfg.prefix};
+    if (!policy.value("multiprefix",false)) return {cfg.prefix()};
     std::vector<Text> result;
     const auto found = policy.find("prefixos");
     if (found != policy.end() && found->is_array()) {
@@ -398,7 +433,7 @@ std::vector<Text> Groups::prefixes(const Text& chat) {
             if (std::find(result.begin(),result.end(),prefix) == result.end()) result.push_back(prefix);
         }
     }
-    if (result.empty()) result.push_back(cfg.prefix);
+    if (result.empty()) result.push_back(cfg.prefix());
     return result;
 }
 Text Groups::matchingPrefix(const Text& chat, const Text& text) {
@@ -477,7 +512,7 @@ bool Groups::dispatch(const Json& event, const Text& cmd, const Text& arg) {
         return true;
     }
     if (warningMenu) {
-        const auto p = cfg.prefix;
+        const auto p = cfg.prefix();
         reply(event,"*┏━━━━━━━━━━━━━━━━━┓*\n*┃☠️ ᴀᴅᴠᴇʀᴛᴇ̂ɴᴄɪᴀꜱ ☠️*\n*┗━━━━━━━━━━━━━━━━━┛*\n\n"
             "*"+p+"advertencia* — liga/desliga o modo de advertências.\n"
             "*"+p+"setadv 5* — muda o limite antes da remoção.\n"
@@ -610,7 +645,7 @@ bool Groups::dispatch(const Json& event, const Text& cmd, const Text& arg) {
         std::vector<Text> candidates = event.value("mentions",std::vector<Text>{});
         for (const auto& id : {event.value("quotedSender",Text{}),event.value("quotedSenderAlt",Text{})})
             if (!id.empty() && std::find(candidates.begin(),candidates.end(),id) == candidates.end()) candidates.push_back(id);
-        if (candidates.empty()) throw InputError("Marque alguém ou responda à mensagem com " + cfg.prefix + "ban.");
+        if (candidates.empty()) throw InputError("Marque alguém ou responda à mensagem com " + cfg.prefix() + "ban.");
         std::vector<Json> targets;
         for (const auto& id : candidates) {
             auto target = roleFor(wa,chat,{id});
@@ -637,7 +672,7 @@ bool Groups::dispatch(const Json& event, const Text& cmd, const Text& arg) {
         std::vector<Text> candidates=event.value("mentions",std::vector<Text>{});
         for (const auto& id : {event.value("quotedSender",Text{}),event.value("quotedSenderAlt",Text{})})
             if (!id.empty() && std::find(candidates.begin(),candidates.end(),id)==candidates.end()) candidates.push_back(id);
-        if (candidates.empty()) throw InputError("Marque alguém ou responda à mensagem com " + cfg.prefix + cmd + ".");
+        if (candidates.empty()) throw InputError("Marque alguém ou responda à mensagem com " + cfg.prefix() + cmd + ".");
         const auto target=roleFor(wa,chat,{candidates.front()});
         if (!target.value("known",false) || isBotIdentity(target,event))
             throw InputError("Não encontrei essa pessoa no grupo.");
@@ -711,13 +746,13 @@ bool Groups::dispatch(const Json& event, const Text& cmd, const Text& arg) {
         if (warningLimit) {
             if (arg.empty()) {
                 reply(event,"*☠️ ʟɪᴍɪᴛᴇ ᴀᴛᴜᴀʟ: " + std::to_string(warnings::limit(state(chat))) +
-                    " ᴀᴅᴠᴇʀᴛᴇ̂ɴᴄɪᴀꜱ.*\n➜ ᴘᴀʀᴀ ᴀʟᴛᴇʀᴀʀ: *" + cfg.prefix + "setadv 5*");
+                    " ᴀᴅᴠᴇʀᴛᴇ̂ɴᴄɪᴀꜱ.*\n➜ ᴘᴀʀᴀ ᴀʟᴛᴇʀᴀʀ: *" + cfg.prefix() + "setadv 5*");
                 return true;
             }
             uint64_t value{};
             const auto parsed = std::from_chars(arg.data(),arg.data()+arg.size(),value);
             if (parsed.ec != std::errc{} || parsed.ptr != arg.data()+arg.size() || value == 0 || value > 9007199254740991ULL)
-                throw InputError("Use um número inteiro maior que zero. Exemplo: " + cfg.prefix + "setadv 5");
+                throw InputError("Use um número inteiro maior que zero. Exemplo: " + cfg.prefix() + "setadv 5");
             update(chat,[&](Json& policy) { policy["warningLimit"] = value; });
             reply(event,"*☠️ ʟɪᴍɪᴛᴇ ᴀʟᴛᴇʀᴀᴅᴏ ᴘᴀʀᴀ " + std::to_string(value) + " ᴀᴅᴠᴇʀᴛᴇ̂ɴᴄɪᴀꜱ ✅*");
             return true;
@@ -751,7 +786,7 @@ bool Groups::dispatch(const Json& event, const Text& cmd, const Text& arg) {
                 if (!id.empty() && std::find(quoted.begin(),quoted.end(),id) == quoted.end()) quoted.push_back(id);
             if (marked.size() > 1) throw InputError("Marque apenas uma pessoa ou responda à mensagem dela.");
             if (marked.empty() && quoted.empty())
-                throw InputError("Marque uma pessoa ou responda à mensagem dela com " + cfg.prefix + (warningAdd ? "addadv" : "deladv") + ".");
+                throw InputError("Marque uma pessoa ou responda à mensagem dela com " + cfg.prefix() + (warningAdd ? "addadv" : "deladv") + ".");
 
             Json target;
             Text fallback;
@@ -806,7 +841,7 @@ bool Groups::dispatch(const Json& event, const Text& cmd, const Text& arg) {
             for (Text value; words >> value;)
                 if (!value.starts_with('@')) parameters.push_back(value);
             std::optional<uint64_t> amount = 1;
-            if (parameters.size() > 1) throw InputError("Use " + cfg.prefix + "deladv @pessoa 2 ou " + cfg.prefix + "deladv @pessoa todas.");
+            if (parameters.size() > 1) throw InputError("Use " + cfg.prefix() + "deladv @pessoa 2 ou " + cfg.prefix() + "deladv @pessoa todas.");
             if (!parameters.empty()) {
                 const auto value = lower(parameters.front());
                 if (value == "todas" || value == "todos") amount.reset();
@@ -850,7 +885,7 @@ bool Groups::dispatch(const Json& event, const Text& cmd, const Text& arg) {
             bool enabled{};
             update(chat,[&](Json& policy) {
                 if (!policy.contains("prefixos") || !policy["prefixos"].is_array() || policy["prefixos"].empty())
-                    policy["prefixos"] = Json::array({cfg.prefix});
+                    policy["prefixos"] = Json::array({cfg.prefix()});
                 policy["multiprefix"] = enabled = toggle(policy.value("multiprefix",false),arg);
             });
             reply(event,enabled ? "*Multiprefixo ativado ✅*\nUse add_prefixo para adicionar outro sinal."
@@ -858,13 +893,13 @@ bool Groups::dispatch(const Json& event, const Text& cmd, const Text& arg) {
         } else {
             if (arg.size() != 1 || !std::isgraph(static_cast<unsigned char>(arg[0])) ||
                 std::isalnum(static_cast<unsigned char>(arg[0])))
-                throw InputError("Use um único símbolo. Exemplo: " + cfg.prefix + "add_prefixo +");
+                throw InputError("Use um único símbolo. Exemplo: " + cfg.prefix() + "add_prefixo +");
             const bool adding = cmd == "add_prefixo";
             update(chat,[&](Json& policy) {
                 if (!policy.value("multiprefix",false))
-                    throw InputError("Ative antes com " + cfg.prefix + "multiprefixo 1.");
+                    throw InputError("Ative antes com " + cfg.prefix() + "multiprefixo 1.");
                 if (!policy.contains("prefixos") || !policy["prefixos"].is_array() || policy["prefixos"].empty())
-                    policy["prefixos"] = Json::array({cfg.prefix});
+                    policy["prefixos"] = Json::array({cfg.prefix()});
                 auto& list = policy["prefixos"];
                 const auto found = std::find(list.begin(),list.end(),arg);
                 if (adding) {
@@ -888,7 +923,7 @@ bool Groups::dispatch(const Json& event, const Text& cmd, const Text& arg) {
         !member.value("botAdmin", false)) throw InputError("O bot precisa ser administrador.");
 
     if (cmd == "grupo") {
-        if (arg != "a" && arg != "f") throw InputError(cfg.prefix + "grupo a abre e " + cfg.prefix + "grupo f fecha.");
+        if (arg != "a" && arg != "f") throw InputError(cfg.prefix() + "grupo a abre e " + cfg.prefix() + "grupo f fecha.");
         {
             std::lock_guard guard(changes);
             setting(chat, arg == "f");
@@ -900,7 +935,7 @@ bool Groups::dispatch(const Json& event, const Text& cmd, const Text& arg) {
         const Text key = cmd.starts_with("fechar") ? "close" : "open";
         if (schedule) {
             if (!std::regex_match(arg, timePattern))
-                throw InputError("Use " + cfg.prefix + cmd + " HH:MM.");
+                throw InputError("Use " + cfg.prefix() + cmd + " HH:MM.");
             const Text time = arg.size() == 4 ? "0" + arg : arg;
             update(chat, [&](Json& policy) {
                 const bool enabled = policy.contains(key) ? policy[key].value("enabled", true) : true;
@@ -910,7 +945,7 @@ bool Groups::dispatch(const Json& event, const Text& cmd, const Text& arg) {
         } else {
             bool enabled{};
             update(chat, [&](Json& policy) {
-                if (!policy.contains(key)) throw InputError("Defina o horário com " + cfg.prefix +
+                if (!policy.contains(key)) throw InputError("Defina o horário com " + cfg.prefix() +
                     (key == "close" ? "fechargp" : "abrirgp") + " HH:MM.");
                 auto& job = policy[key];
                 job["enabled"] = enabled = toggle(job.value("enabled", false), arg);

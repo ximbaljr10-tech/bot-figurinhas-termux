@@ -21,5 +21,6 @@ public:
     void respondAi(const Json& event, int64_t enabledSince);
     void event(const Json& event);
     Json reportEvent(const Json& event);
+    Json panel(const Json& input) { return groups.panel(input); }
     void tick() { groups.tick(); }
 };

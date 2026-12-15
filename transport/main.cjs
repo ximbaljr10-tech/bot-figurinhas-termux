@@ -63,6 +63,7 @@ conn.ev.on('groups.update', updates => {
   for (const update of updates || []) groupInviteCodes.delete(update?.id || update?.jid);
 });
 const antibot = createAntibot({ conn, state, normalizeUserJid, participantJids,
+  saveFilter:(chat,antibot)=>requestReportEvent('local_panel',{chat,antibot}),
   prefix: process.env.YESTE_PREFIX || '!' });
 function groupOnly(send) {
   return async (chat, ...args) => {
@@ -180,7 +181,7 @@ function requestReportEvent(event,payload) {
     const timer = setTimeout(() => {
       reportReplies.delete(callbackId);
       rejectPromise(new Error('O núcleo C++ não confirmou a atualização da denúncia.'));
-    },60000);
+    },event==='local_panel'?8000:60000);
     timer.unref();
     reportReplies.set(callbackId,{resolve:resolvePromise,reject:rejectPromise,timer});
     try { core.stdin.write(JSON.stringify({ ...payload,event,callbackId }) + '\n'); }
@@ -191,6 +192,9 @@ function requestReportEvent(event,payload) {
     }
   });
 }
+const panel = require('./panel.cjs').installPanel({
+  state, conn, core, request:requestReportEvent, changed:settings=>antibot.configure(settings),
+});
 function keep(map, key, value, max = 4096) {
   map.delete(key);
   map.set(key, value);
@@ -315,7 +319,7 @@ conn.ev.on('messages.upsert', async ({ type, messages }) => {
     const { content, kind, mime } = parsed;
     if (content.reactionMessage) continue;
     const text = messageText(content);
-    const commandPrefix = process.env.YESTE_PREFIX || '!';
+    const commandPrefix = panel.config.prefix;
     const linkCommand = text.trim().startsWith(commandPrefix)
       ? text.trim().slice(commandPrefix.length).trim().toLowerCase() : '';
     if (groupLinkCommands.has(linkCommand)) {
@@ -336,7 +340,8 @@ conn.ev.on('messages.upsert', async ({ type, messages }) => {
       }
     }
     saveSource(chat,id,{ ...parsed, key:info.key, original:info });
-    try { if (await dubFlow.handle(info)) continue; }
+    if (panel.config.disabled.includes('dublar') && /^[!+#./]\s*(dublar|usar)\s*$/i.test(text.trim())) continue;
+    try { if (!panel.config.disabled.includes('dublar') && await dubFlow.handle(info)) continue; }
     catch (error) { console.warn('[STICKER_DUB]', error?.code || error?.message || error); }
     if (reportPoll?.isReportControlCommand(text)) continue;
     const ctx = context(content);
@@ -661,6 +666,15 @@ const actions = {
   list_admins: x => listAdmins(x.chat),
   game_status: x => gameStatus(x.actor),
   setting: x => conn.groupSettingUpdate(x.chat,x.closed ? 'announcement' : 'not_announcement'),
+  menu: async x => {
+    const {name, photo}=panel.config;
+    const caption=x.text.replace('P7BOT',()=>name);
+    const message=photo ? {image:Buffer.from(photo.split(',')[1],'base64'),mimetype:'image/jpeg',caption} : {text:caption};
+    return conn.sendMessage(x.chat,message,quote(x.chat,x.id));
+  },
+  waiting: x => panel.config.waiting && conn.sendMessage(x.chat,{text:panel.config.waiting},quote(x.chat,x.id)),
+  unknown: x => panel.config.unknown && conn.sendMessage(x.chat,
+    {text:panel.config.unknown.replaceAll('{prefixo}',()=>x.prefix)},quote(x.chat,x.id)),
   text: async x => {
     const result=await conn.sendMessage(x.chat,{text:x.text,mentions:mentionsOf(x)},quote(x.chat,x.id));
     return {id:result?.key?.id || result?.id || ''};
@@ -773,6 +787,7 @@ async function stop(code) {
   if (shuttingDown) return;
   shuttingDown = true;
   phonePrompt?.close();
+  panel.stop();
   core.stdin.end();
   const timeout = setTimeout(() => { core.kill('SIGTERM'); process.exit(code); },5000);
   timeout.unref();

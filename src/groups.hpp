@@ -33,5 +33,6 @@ public:
     Json reportFalse(const Json& event);
     Json reportAnnul(const Json& event);
     Json floodStrike(const Json& event);
+    Json panel(const Json& input);
     void tick();
 };

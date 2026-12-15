@@ -93,10 +93,15 @@ void Bot::message(const Json& event) {
     const auto command = lower(rest.substr(0,head));
     const auto arg = head == Text::npos ? Text{} : trim(rest.substr(head + 1));
     if (command.empty()) return;
+    if ((stickers.contains(command) && cfg.off("s")) ||
+        ((command=="cortar" || command=="corte" || command=="corta" || command=="recorte" || command=="dcortar") && cfg.off("cortar")) ||
+        ((command=="amassar" || command=="toimg" || command=="perfil" || command=="perfim") &&
+         cfg.off(command=="perfim"?"perfil":command)) ||
+        ((alteradores::matches(command) || command=="alteradores" || command=="menualteradores") && cfg.off("alteradores"))) return;
     if (command == "menu") {
         const auto& p = prefix;
-        reply(event,"🤖 *P7BOT*\n\n"
-            "📸 *Figurinhas*\n"+
+        const Text menu=Text("🤖 *P7BOT*\n\n"
+            "📸 *Figurinhas*\n")+
             p+"s — cria figurinha de foto ou vídeo\n"+
             p+"cortar · "+p+"amassar · "+p+"dublar\n"+
             p+"autosticker · "+p+"tofig · "+p+"toimg\n\n"
@@ -121,7 +126,8 @@ void Bot::message(const Json& event) {
             p+"ping · "+p+"multiprefixo · "+p+"prefixos\n"+
             p+"perfil @pessoa · "+
             p+"add_prefixo · "+p+"tirar_prefixo\n"+
-            p+"ativar ia · "+p+"desativar ia · "+p+"perseguir @pessoa (3 respostas) · "+p+"perseguir off");
+            p+"ativar ia · "+p+"desativar ia · "+p+"perseguir @pessoa (3 respostas) · "+p+"perseguir off";
+        wa.request({{"op","menu"},{"chat",event.at("chat")},{"id",event.at("id")},{"text",menu}});
         return;
     }
     if (command == "alteradores" || command == "menualteradores") {
@@ -164,9 +170,6 @@ void Bot::message(const Json& event) {
     static const std::set<Text> adjust{"ajustar","ajuste","ajusta","ajustarfig","consertar","concertar"};
     const auto chat = event.at("chat").get<Text>();
     const auto id = event.at("id").get<Text>();
-    const auto working = [&](const Text& text = "Aguarde, estou processando...") {
-        wa.notify({{"op","text"},{"chat",chat},{"id",id},{"text",text}});
-    };
     if (adjust.contains(command)) {
         reply(event,"Use " + prefix + "cortar para recortar ou " + prefix + "amassar para deixar a figurinha quadrada.");
     } else if (stickers.contains(command) || cuts.contains(command) || command == "amassar" || command == "toimg") {
@@ -185,8 +188,8 @@ void Bot::message(const Json& event) {
         }
         if (!mediaKind(kind) || ((isCut || square) && kind != "sticker")) {
             if (square) throw InputError("↔️ Responda a uma figurinha com " + prefix + "amassar.");
-            if (isCut) throw InputError(stickerText::cropHelp(cfg.prefix));
-            throw InputError(stickerText::missingMedia(cfg.prefix+command));
+            if (isCut) throw InputError(stickerText::cropHelp(cfg.prefix()));
+            throw InputError(stickerText::missingMedia(cfg.prefix()+command));
         }
         if (square) {
             media.squareSticker(source,id);
@@ -195,7 +198,7 @@ void Bot::message(const Json& event) {
         const auto duration = source.value("seconds",0.0);
         if (kind=="video" && std::isfinite(duration) && duration > stickerText::acceptedVideoSeconds)
             throw InputError(stickerText::tooLong(duration));
-        working("Calma bb p7 já tá terminando...");
+        wa.notify({{"op","waiting"},{"chat",chat},{"id",id},{"text","Calma bb p7 já tá terminando..."}});
         try {
             media.stickerFrom(source,id);
         } catch (const stickerText::SizeError&) {
@@ -221,7 +224,7 @@ void Bot::message(const Json& event) {
             throw;
         }
     } else {
-        reply(event,"Comando não encontrado, bb. Digita certin ou confere no "+prefix+"menu.");
+        wa.request({{"op","unknown"},{"chat",chat},{"id",id},{"prefix",prefix},{"text","Comando não encontrado, bb. Digita certin ou confere no "+prefix+"menu."}});
     }
 }
 void Bot::event(const Json& event) {

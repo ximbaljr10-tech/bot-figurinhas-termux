@@ -105,3 +105,19 @@ bash instalar.sh
 ./ligar.sh
 
 A instalação por arquivo não recebe atualizações pelo passo 2.
+
+
+PAINEL NO CELULAR (OPCIONAL)
+https://psevens.online/termux/#painel
+
+Instalou antes do painel? Atualize uma vez pelo passo 2.
+Deixe o bot ligado e abra outra sessão no Termux.
+Deslize da borda esquerda para a direita e toque em New session.
+
+cd "$HOME/bot-figurinhas-termux"
+./painel.sh
+
+Se o navegador não abrir, toque no link que aparecer no Termux.
+Esse link é pessoal e só funciona no seu celular. Não compartilhe.
+Após 10 minutos sem uso, só o painel fecha.
+Para abrir novamente, use ./painel.sh na pasta do bot.

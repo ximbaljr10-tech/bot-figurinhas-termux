@@ -1,0 +1,6 @@
+{
+  "name":"p7-painel-local","version":"1.0.0","private":true,"type":"module",
+  "scripts":{"build":"vite build"},
+  "dependencies":{"react":"19.2.6","react-dom":"19.2.6","lucide-react":"0.468.0"},
+  "devDependencies":{"vite":"6.4.2"}
+}

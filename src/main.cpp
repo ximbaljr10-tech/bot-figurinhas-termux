@@ -12,7 +12,7 @@
 
 namespace {
 void requireConfig(const Config& cfg) {
-    if (cfg.prefix.empty() || cfg.prefix.size() > 5 || cfg.prefix.find_first_of(" \t\r\n") != Text::npos)
+    if (cfg.prefix().empty() || cfg.prefix().size() > 5 || cfg.prefix().find_first_of(" \t\r\n") != Text::npos)
         throw std::runtime_error("Prefixo inválido");
     if (!fs::exists(cfg.renderer) || !fs::exists(cfg.videoRenderer)) throw std::runtime_error("Renderizador WebP indisponível");
     if (!fs::exists(cfg.games) || !fs::exists(cfg.gameData / "forca.json") || !fs::exists(cfg.gameData / "conselhos.json"))
@@ -55,6 +55,18 @@ int main(int argc, char** argv) {
                 try {
                     const auto input = Json::parse(line);
                     if (input.contains("response")) { wa.receive(input); continue; }
+                    if (input.value("event",Text{})=="local_panel") {
+                        const auto cb=input.at("callbackId").get<Text>();
+                        try {
+                            Json data = Json::object();
+                            if (input.contains("settings")) cfg.configure(input.at("settings"));
+                            else data=bot.panel(input);
+                            wa.respond({{"callbackId",cb},{"ok",true},{"data",data}});
+                        } catch (const std::exception&) {
+                            wa.respond({{"callbackId",cb},{"ok",false},{"error","Confira as opções e tente de novo."}});
+                        }
+                        continue;
+                    }
                     if (!input.value("chat",Text{}).ends_with("@g.us")) continue;
                     const auto text = trim(input.value("text",Text{}));
                     static const std::set<Text> mediaCommands{
