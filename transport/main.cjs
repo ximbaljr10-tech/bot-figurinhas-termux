@@ -95,6 +95,7 @@ const calls = new Map();
 const recentWelcomes = new Map();
 let shuttingDown = false;
 const pairing = process.env.PSEVENS_CONN_METHOD === 'pairing';
+const fromPanel=process.env.P7_PANEL_START === '1';
 let phone = process.env.PSEVENS_PHONE || '';
 let phonePrompt;
 let pairingReady = false;
@@ -107,6 +108,23 @@ let lastQr;
 let wasConnected = false;
 let unlinking = false;
 const needsPairing = () => !shuttingDown && !conn.authState.creds.registered;
+let waitTimer;
+function watchPairing() {
+  clearTimeout(waitTimer);
+  waitTimer=setTimeout(()=>{
+    if (!wasConnected && !pairingCode && !lastQr && !phonePrompt && !pairingError)
+      pairingError='O WhatsApp demorou para responder. Cancele a conexão e tente novamente.';
+  },30000);
+  waitTimer.unref();
+}
+
+function submitPhone(number) {
+  if (!pairing || !needsPairing() || phone || !/^[1-9]\d{6,14}$/.test(number || '')) return false;
+  phone=number;
+  phonePrompt?.close();
+  requestCode();
+  return true;
+}
 
 function askPhone() {
   if (phonePrompt) return;
@@ -117,6 +135,8 @@ function askPhone() {
   }
   const input = readline.createInterface({input:process.stdin, output:process.stdout});
   phonePrompt = input;
+  clearTimeout(waitTimer);
+  pairingError=undefined;
   terminal.phone();
   input.setPrompt(terminal.phonePrompt());
   input.on('line', line => {
@@ -126,9 +146,7 @@ function askPhone() {
       input.prompt();
       return;
     }
-    phone = number;
-    input.close();
-    requestCode();
+    submitPhone(number);
   });
   input.on('SIGINT', () => void stop(0));
   input.on('close', () => { phonePrompt = undefined; });
@@ -145,12 +163,15 @@ function requestCode() {
   const epoch = pairingEpoch;
   attemptedEpoch = epoch;
   pairingError = undefined;
+  watchPairing();
   terminal.requesting();
   codeRequest = conn.requestPairingCode(phone).then(code => {
     if (epoch !== pairingEpoch || !needsPairing()) return;
     const compact = typeof code === 'string' ? code.replace(/[- ]/g, '') : '';
     if (!/^[A-Z0-9]{8}$/i.test(compact)) throw new Error('PAIRING_CODE_INVALID_RESPONSE');
     pairingCode = compact.slice(0, 4) + '-' + compact.slice(4);
+    pairingError=undefined;
+    clearTimeout(waitTimer);
     terminal.code(pairingCode);
   }).catch(error => {
     if (epoch !== pairingEpoch || !needsPairing()) return;
@@ -198,7 +219,11 @@ function requestReportEvent(event,payload) {
 }
 const panel = require('./panel.cjs').installPanel({
   state, conn, core, request:requestReportEvent, changed:settings=>antibot.configure(settings),
+  submitPhone,
   pairing:() => conn.authState.creds.registered ? {error:pairingError} : {
+    source:fromPanel ? 'panel' : 'terminal',
+    waitingPhone:pairing && pairingReady && !phone,
+    requesting:!!codeRequest && pairingReady && !pairingCode,
     method:pairing ? 'code' : 'qr', code:pairingReady ? pairingCode : undefined, qr:lastQr, error:pairingError,
   },
   async terminate(action) {
@@ -686,9 +711,15 @@ const actions = {
   game_status: x => gameStatus(x.actor),
   setting: x => conn.groupSettingUpdate(x.chat,x.closed ? 'announcement' : 'not_announcement'),
   menu: async x => {
-    const {name, photo}=panel.config;
-    const caption=x.text.replace('P7BOT',()=>name);
-    const message=photo ? {image:Buffer.from(photo.split(',')[1],'base64'),mimetype:'image/jpeg',caption} : {text:caption};
+    const {menuText}=await import('../painel/menu.mjs');
+    const config=panel.config;
+    const caption=menuText(config,x.prefix,x.page);
+    let image;
+    if(!config.hidePhoto && (!x.page || x.page==='menu')) {
+      image=config.photo ? Buffer.from(config.photo.split(',')[1],'base64')
+        : await readFile(join(root,'games/data/menu.jpg')).catch(()=>null);
+    }
+    const message=image ? {image,mimetype:'image/jpeg',caption} : {text:caption};
     return conn.sendMessage(x.chat,message,quote(x.chat,x.id));
   },
   waiting: x => panel.config.waiting && conn.sendMessage(x.chat,{text:panel.config.waiting},quote(x.chat,x.id)),
@@ -772,6 +803,7 @@ readline.createInterface({input:core.stdout}).on('line', async line => {
 
 conn.ev.on('connection.update', update => {
   if (update.connection === 'open' && conn.user?.id) {
+    clearTimeout(waitTimer);
     ++pairingEpoch;
     pairingReady = false;
     pairingCode = undefined;
@@ -785,6 +817,7 @@ conn.ev.on('connection.update', update => {
     ++pairingEpoch;
     pairingReady = false;
     lastQr = undefined;
+    if (!wasConnected) watchPairing();
     if (update.isLogout) {
       console.error('Sessão desconectada pelo WhatsApp.');
       if (!unlinking) void stop(process.env.P7_BACKGROUND === '1' ? 75 : 1);
@@ -819,17 +852,12 @@ async function stop(code) {
 core.on('exit',code => void stop(code || 0));
 process.once('SIGINT',() => void stop(0));
 process.once('SIGTERM',() => void stop(0));
-const fromPanel=process.env.P7_PANEL_START === '1';
-const initialConnection=fromPanel ? setTimeout(() => {
-  if (!wasConnected && !pairingCode && !lastQr)
-    pairingError='O WhatsApp demorou para responder. Cancele a conexão e tente novamente.';
-},30000) : null;
-initialConnection?.unref();
+watchPairing();
 if (fromPanel) setTimeout(() => {
   if (!wasConnected && needsPairing()) void stop(75);
 },300000).unref();
 terminal.connecting();
 conn.connect().catch(error => {
-  if (fromPanel && needsPairing()) pairingError='Não consegui conectar ao WhatsApp. Cancele e tente novamente.';
+  if (needsPairing()) pairingError='Não consegui conectar ao WhatsApp. Cancele e tente novamente.';
   console.error('WhatsApp:',error.message);
 });

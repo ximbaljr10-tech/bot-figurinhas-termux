@@ -18,10 +18,9 @@ if [[ $acao == atualizar ]]; then
   exec 8>"$pasta/update.lock"
   flock -n 8 || falha 'Já existe uma atualização em andamento.'
 fi
-if [[ $acao == manter && ! -s "$pasta/wa.sqlite" ]]; then
-  falha 'Conecte seu WhatsApp primeiro com ./ligar.sh'
-fi
 if [[ $acao == manter ]]; then
+  node -e 'if (!require("./painel/lifecycle.cjs").savedNumber(process.argv[1])) process.exit(1)' "$pasta/wa.sqlite" 2>/dev/null ||
+    falha 'Conclua a conexão pelo painel ou com ./ligar.sh antes de manter o bot ligado.'
   if ! command -v pm2 >/dev/null; then
     echo 'Preparando o celular. Aguarde…'
     npm install -g pm2@latest --no-audit --no-fund

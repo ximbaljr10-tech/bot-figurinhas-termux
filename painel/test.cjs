@@ -142,3 +142,74 @@ test('Atualização para o bot, bloqueia nova partida e preserva a sessão',asyn
   assert.equal(fs.readFileSync(join(state,'wa.sqlite'),'utf8'),'session-test');
   assert.ok(legacy.signalCode==='SIGTERM' || legacy.exitCode!==null);
 });
+
+test('O número digitado pelo painel continua o pedido do Termux sem duplicar',async t=>{
+  const state=fs.mkdtempSync(join(tmpdir(),'p7-phone-'));
+  const conn={ev:new EventEmitter(),connected:false,authState:{creds:{registered:false}}};
+  let requests=0;
+  let pending={method:'code',source:'terminal',waitingPhone:true};
+  const panel=installPanel({state,conn,core:{pid:process.pid},request:async()=>({}),changed:()=>{},
+    pairing:()=>pending,submitPhone:phone=>{
+      assert.equal(phone,'5511999999999');
+      ++requests;
+      pending={method:'code',source:'terminal',code:'ABCD-EFGH'};
+      return true;
+    }});
+  const bot=require('./lifecycle.cjs').openLifecycle(state,root);
+  t.after(()=>{
+    panel.stop();
+    fs.rmSync(state,{recursive:true,force:true});
+  });
+  const first=await waitFor(async()=>{const info=await bot.status();return info.waitingPhone && info;});
+  assert.equal(first.status,'pairing');
+  assert.equal(first.online,false);
+  assert.equal(first.paired,false);
+  assert.equal(first.code,undefined);
+  await assert.rejects(bot.start({method:'code',phone:'111'}),/número/);
+  const input={method:'code',phone:'5511999999999'};
+  assert.equal((await bot.start(input)).code,'ABCD-EFGH');
+  assert.equal((await bot.start(input)).code,'ABCD-EFGH');
+  assert.equal(requests,1);
+});
+
+test('Uma reserva sozinha não comprova que o bot ou o WhatsApp estejam ligados',async t=>{
+  const state=fs.mkdtempSync(join(tmpdir(),'p7-locked-'));
+  const unknown=spawn('flock',['-F',join(state,'transport.lock'),'sleep','30'],{stdio:'ignore'});
+  t.after(()=>{
+    unknown.kill();
+    fs.rmSync(state,{recursive:true,force:true});
+  });
+  const bot=require('./lifecycle.cjs').openLifecycle(state,root);
+  const actual=await waitFor(async()=>{const value=await bot.status();return value.status==='unavailable' && value;});
+  assert.equal(actual.online,null);
+  assert.equal(actual.running,null);
+  assert.equal(actual.paired,false);
+  assert.equal(actual.bridgeError,'ENOENT');
+  await assert.rejects(bot.start({method:'qr'}),/reservada/);
+  await assert.rejects(bot.stop('stop'),/Nenhum processo foi encerrado/);
+  assert.equal(unknown.signalCode,null);
+  assert.equal(unknown.exitCode,null);
+});
+
+test('Menu respeita prefixo, preferências e edição salva offline',async t=>{
+  const {menuText}=await import('./menu.mjs');
+  const state=fs.mkdtempSync(join(tmpdir(),'p7-menu-'));
+  t.after(()=>fs.rmSync(state,{recursive:true,force:true}));
+  const config=require('./config.cjs').openConfig(state);
+  fs.writeFileSync(join(state,'painel.json'),JSON.stringify({name:'Meu bot',prefix:'#',disabled:['cortar']}));
+  const old=config.read();
+  assert.equal(old.config.hidePhoto,false);
+  const base=menuText(old.config);
+  assert.match(base,/Meu bot/);
+  assert.match(base,/#amassar/);
+  assert.doesNotMatch(base,/cortar/);
+  assert.match(menuText(old.config,'+','menuadm'),/\+castigo/);
+  assert.match(menuText(old.config,'!','menuconfig'),/!grupo a/);
+  await config.save({patch:{menuText:'*{nome}* · !s',hidePhoto:true},revision:old.revision});
+  const current=config.read();
+  assert.equal(menuText(current.config),'*Meu bot* · #s');
+  assert.equal(current.config.hidePhoto,true);
+  await assert.rejects(config.save({patch:{menuText:'a'.repeat(901)},revision:current.revision}),/Confira/);
+  await config.save({patch:{menuText:'',hidePhoto:false},revision:current.revision});
+  assert.equal(menuText(config.read().config),base);
+});

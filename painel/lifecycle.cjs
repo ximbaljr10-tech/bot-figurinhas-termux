@@ -8,6 +8,19 @@ const { setTimeout: delay } = require('node:timers/promises');
 const { call, failure } = require('./socket.cjs');
 const { transportOwner } = require('./transport-lock.cjs');
 const exec = promisify(execFile);
+const unavailableMessage = 'A conexão está reservada, mas o painel não recebeu resposta. Se o Termux estiver pedindo o número ou mostrando o código, continue por lá. Para cancelar, pressione Ctrl+C nessa tela do Termux.';
+
+function savedNumber(auth) {
+  if (!existsSync(auth)) return '';
+  const { DatabaseSync } = require('node:sqlite');
+  let db;
+  try {
+    db = new DatabaseSync(auth,{readOnly:true, timeout:250});
+    return db.prepare("SELECT me_jid FROM auth_credentials WHERE session_id='default' AND signed_identity IS NOT NULL")
+      .get()?.me_jid?.split(/[:@]/)[0] || '';
+  } catch { return null; }
+  finally { db?.close(); }
+}
 
 function openLifecycle(state, root) {
   const socket = join(state,'bot.sock');
@@ -22,31 +35,24 @@ function openLifecycle(state, root) {
     try { await exec('flock',['-n','-E','75',path,'true']); return true; }
     catch (error) { if (error.code === 75) return false; throw error; }
   }
-  function savedNumber() {
-    if (!existsSync(auth)) return '';
-    const { DatabaseSync } = require('node:sqlite');
-    let db;
-    try {
-      db = new DatabaseSync(auth,{readOnly:true, timeout:250});
-      return db.prepare("SELECT me_jid FROM auth_credentials WHERE session_id='default' AND signed_identity IS NOT NULL")
-        .get()?.me_jid?.split(/[:@]/)[0] || '';
-    } catch { return ''; }
-    finally { db?.close(); }
-  }
   async function status() {
     if (!await free(updateLock)) return {status:'updating', running:false, online:false, uptime:0, ram:0};
     try {
       const connected=await request('status',{},900);
+      if(launching) clearTimeout(launching.timer);
       startError='';
       return connected;
     }
     catch (error) {
       if (!['ENOENT','ECONNREFUSED','ECONNRESET','ETIMEDOUT'].includes(error.code)) throw error;
       const held = !await free();
-      const number = savedNumber();
+      const number = savedNumber(auth);
       const starting = Boolean(launching && !launching.cancelled && Date.now()<launching.deadline);
-      return {running:held || starting, online:false, status:starting ? 'starting' : held ? 'unavailable' : 'off',
-        paired:!!number, number, uptime:0, ram:0,
+      const unavailable=held && !starting;
+      return {running:starting || (unavailable ? null : false), online:unavailable ? null : false,
+        status:starting ? 'starting' : unavailable ? 'unavailable' : 'off',
+        bridgeError:unavailable ? error.code : undefined,
+        paired:number===null ? null : !!number, number, uptime:0, ram:0,
         startupError:held || starting ? '' : startError};
     }
   }
@@ -55,9 +61,11 @@ function openLifecycle(state, root) {
     if (method === 'code' && !/^[1-9]\d{6,14}$/.test(phone || '')) throw failure('Digite o número com código do país e DDD, tudo junto.');
     const current = await status();
     if (current.status==='updating') throw failure('Aguarde a atualização terminar.');
+    if (current.status==='unavailable') throw failure(unavailableMessage);
     if (current.running) {
-      if (current.online && method === 'saved') return current;
-      throw failure('O bot já está aberto. Desligue antes de iniciar uma nova conexão.');
+      // Reuse the process that is already waiting for input in the terminal.
+      if (method==='code' && current.waitingPhone) return request('phone',{phone});
+      return current;
     }
     if (method === 'saved' && !current.paired) throw failure('Conecte pelo QR ou com seu número primeiro.');
     if (method !== 'saved' && current.paired) throw failure('Use a sessão salva ou desvincule o aparelho antes de conectar outro número.');
@@ -117,7 +125,7 @@ function openLifecycle(state, root) {
       if(child && child.exitCode===null && child.signalCode===null && child.pid) child.kill('SIGTERM');
       else {
         const owner=transportOwner(lock,root);
-        if(!owner) throw failure('O bot está aberto sem responder ao painel. Pare a sessão antiga no Termux e abra o painel novamente.');
+        if(!owner) throw failure(unavailableMessage+' Nenhum processo foi encerrado.');
         try { process.kill(owner,'SIGTERM'); }
         catch(error) { if(error.code!=='ESRCH') throw error; }
       }
@@ -131,4 +139,4 @@ function openLifecycle(state, root) {
   return {status, start, stop, request};
 }
 
-module.exports={openLifecycle};
+module.exports={openLifecycle,savedNumber};

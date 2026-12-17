@@ -5,11 +5,12 @@ const fs = require('node:fs');
 const { createHash, randomBytes } = require('node:crypto');
 const { failure } = require('./socket.cjs');
 const allowed = new Set(['s','cortar','amassar','toimg','perfil','alteradores','dublar']);
-const textKeys = { name: 38, waiting: 200, unknown: 200 };
+const textKeys = { name: 38, waiting: 200, unknown: 200, menuText: 900 };
 
 function openConfig(state) {
   const file = join(state,'painel.json');
   const base = { name:'P7BOT', prefix:process.env.YESTE_PREFIX || '!', owner:'', disabled:[],
+    menuText:'', hidePhoto:false,
     waiting:'Calma bb p7 já tá terminando...', unknown:'Comando não encontrado, bb. Digita certin ou confere no {prefixo}menu.', photo:'' };
   const owners = process.env.YESTE_OWNERS || '';
   const settings = c => ({prefix:c.prefix, disabled:c.disabled,
@@ -22,7 +23,8 @@ function openConfig(state) {
       if (Object.hasOwn(textKeys,k)) {
         if(typeof v!=='string' || v.trim().length>textKeys[k] || (k==='name' && (!v.trim() || /[\r\n]/.test(v)))) throw failure('Confira o texto informado.');
         next[k]=v.trim();
-      } else if (k==='prefix' && typeof v==='string' && (/^[!+#./]$/.test(v) || v===base.prefix)) next[k]=v;
+      } else if(k==='hidePhoto' && typeof v==='boolean') next[k]=v;
+      else if (k==='prefix' && typeof v==='string' && (/^[!+#./]$/.test(v) || v===base.prefix)) next[k]=v;
       else if(k==='owner' && typeof v==='string' && (v==='' || /^[1-9]\d{6,14}$/.test(v))) next[k]=v;
       else if(k==='disabled' && Array.isArray(v) && v.every(x=>allowed.has(x))) next[k]=[...new Set(v)];
       else if(k==='photo' && typeof v==='string' && (v==='' || (v.length<350000 && /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(v)))) next[k]=v;
@@ -49,7 +51,7 @@ function openConfig(state) {
     const next = validate(patch, current.config);
     if(patch.photo) {
       const input=Buffer.from(next.photo.split(',')[1],'base64');
-      const jpg=await require('../transport/profile-image.cjs').jpegForProfile(input,true).catch(()=>{throw failure('Escolha outra foto.');});
+      const jpg=await require('../transport/profile-image.cjs').jpegForProfile(input).catch(()=>{throw failure('Escolha outra foto.');});
       next.photo='data:image/jpeg;base64,'+jpg.toString('base64');
       if(next.photo.length>=350000) throw failure('Escolha uma foto menor.');
     }

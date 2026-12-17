@@ -98,36 +98,9 @@ void Bot::message(const Json& event) {
         ((command=="amassar" || command=="toimg" || command=="perfil" || command=="perfim") &&
          cfg.off(command=="perfim"?"perfil":command)) ||
         ((alteradores::matches(command) || command=="alteradores" || command=="menualteradores") && cfg.off("alteradores"))) return;
-    if (command == "menu") {
-        const auto& p = prefix;
-        const Text menu=Text("🤖 *P7BOT*\n\n"
-            "📸 *Figurinhas*\n")+
-            p+"s — cria figurinha de foto ou vídeo\n"+
-            p+"cortar · "+p+"amassar · "+p+"dublar\n"+
-            p+"autosticker · "+p+"tofig · "+p+"toimg\n\n"
-            "🎵 *Áudio e vídeo*\n"+
-            p+"alteradores — efeitos de áudio e vídeo\n\n"
-            "🎮 *Brincadeiras*\n"+
-            p+"brincadeiras — veja os jogos\n"+
-            p+"forca · "+p+"jogodavelha\n\n"
-            "🛡️ *Grupo*\n"+
-            p+"admins — chama os administradores\n"+
-            p+"ban — remove membro marcado ou citado\n"+
-            p+"mute · "+p+"desmute · "+p+"castigo 60 — moderação por menção ou resposta\n"+
-            p+"denuciar — abre uma enquete de denúncia\n"+
-            p+"bemvindo · "+p+"legendabv · "+p+"setbv · "+p+"rmbv\n"+
-            p+"grupo · "+p+"abrirgp · "+p+"fechargp\n"+
-            p+"abrirauto · "+p+"fecharauto · "+p+"modobrincadeira\n"+
-            p+"antilink · "+p+"antimedia · "+p+"antistatus\n"+
-            p+"anticall2 · "+p+"antichatvoice\n"+
-            p+"advertencia · "+p+"menuadvertencia · "+p+"listaadv\n"+
-            p+"promover @pessoa · "+p+"rebaixar @pessoa · "+p+"admins\n\n"+
-            "⚙️ *Ajustes*\n"+
-            p+"ping · "+p+"multiprefixo · "+p+"prefixos\n"+
-            p+"perfil @pessoa · "+
-            p+"add_prefixo · "+p+"tirar_prefixo\n"+
-            p+"ativar ia · "+p+"desativar ia · "+p+"perseguir @pessoa (3 respostas) · "+p+"perseguir off";
-        wa.request({{"op","menu"},{"chat",event.at("chat")},{"id",event.at("id")},{"text",menu}});
+    if (command == "menu" || command == "menuadm" || command == "menuconfig") {
+        wa.request({{"op","menu"},{"chat",event.at("chat")},{"id",event.at("id")},
+            {"page",command},{"prefix",prefix}});
         return;
     }
     if (command == "alteradores" || command == "menualteradores") {

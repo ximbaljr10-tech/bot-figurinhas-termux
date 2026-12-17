@@ -7,7 +7,7 @@ const { listen, failure } = require('../painel/socket.cjs');
 const { openConfig } = require('../painel/config.cjs');
 const adminFlags = new Set(['antilink','anticall2','antichatvoice','antistatus']);
 
-function installPanel({state, conn, core, request, changed, pairing, terminate}) {
+function installPanel({state, conn, core, request, changed, pairing, submitPhone, terminate}) {
   const preferences = openConfig(state);
   let {config} = preferences.read();
   let groups, loading;
@@ -28,10 +28,12 @@ function installPanel({state, conn, core, request, changed, pairing, terminate})
       extra=Number(fields?.[1]||0)*1024;
     } catch {}
     const online = !!conn.connected;
-    const {method, code, qr, error} = pairing();
+    const {method, code, qr, error, source, waitingPhone, requesting} = pairing();
+    const paired=!!conn.authState.creds.registered;
     const number = conn.user?.id?.split(/[:@]/)[0] || '';
-    return { running:true, online, status:online ? 'online' : 'connecting',
-      paired:!!conn.authState.creds.registered, number, method, code, qr, pairingError:error,
+    return { running:true, online, status:online ? 'online' : paired ? 'connecting' : 'pairing',
+      paired, number:paired || online ? number : '', method, code, qr, pairingError:error,
+      source, waitingPhone, requesting,
       uptime:Math.floor(process.uptime()), ram:Math.round((process.memoryUsage().rss+extra)/1048576), partial:!extra };
   }
   async function list() {
@@ -48,6 +50,11 @@ function installPanel({state, conn, core, request, changed, pairing, terminate})
   }
   async function route(action,data) {
     if(action==='status') return snapshot();
+    if(action==='phone') {
+      if(!pairing().waitingPhone || !submitPhone?.(data?.phone))
+        throw failure('A etapa de digitar o número já mudou. Confira a conexão.');
+      return snapshot();
+    }
     if(action==='settings') { await apply(); return {}; }
     if(action==='stop' || action==='unlink') return terminate(action);
     if(action==='groups') return list();

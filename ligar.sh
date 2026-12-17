@@ -34,5 +34,11 @@ case ${1:-codigo} in
   *) printf '%s\n' 'Use ./ligar.sh ou ./ligar.sh qr.' >&2; exit 1 ;;
 esac
 
+# When the panel started the bot first, an interactive terminal can follow it.
+if [[ -t 0 && -t 1 && ${P7_BACKGROUND:-0} != 1 && ${P7_PANEL_START:-0} != 1 ]]; then
+  if ! flock -n "$YESTE_CPP_STATE/transport.lock" true; then
+    exec node painel/acompanhar.cjs
+  fi
+fi
 # Keep the lock in Node so PM2 can signal the transport directly.
 exec flock -F -n -E 75 "$YESTE_CPP_STATE/transport.lock" node transport/main.cjs

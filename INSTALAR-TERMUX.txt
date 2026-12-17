@@ -37,6 +37,8 @@ Para ver os outros comandos, mande !menu.
 
 Use os códigos abaixo se você instalou com o passo 1.
 A atualização desliga o bot e guarda sua sessão.
+Se o Termux ainda estiver pedindo o número ou mostrando o código, termine
+a conexão ou aperte Ctrl+C naquela tela antes de atualizar.
 Se aparecer erro, pare e chame o P7.
 
 cd "$HOME/bot-figurinhas-termux"
@@ -122,6 +124,12 @@ cd "$HOME/bot-figurinhas-termux"
 No painel, use Conectar WhatsApp para escanear o QR ou gerar um código
 com o seu número. Se já conectou antes, toque em Ligar bot.
 Para usar pelo terminal, ./ligar.sh continua funcionando.
+Começou pelo Termux? Toque em Continuar conexão. Digite o número uma vez.
+O mesmo código aparece no painel e no terminal.
+
+Em Meu bot, troque a foto, o nome e o texto do !menu.
+Toque em Ver como fica no grupo e salve as alterações.
+No WhatsApp, use !menuadm para moderação e !menuconfig para ajustes.
 
 Se o navegador não abrir, toque no link que aparecer no Termux.
 Esse link é pessoal e só funciona no seu celular. Não compartilhe.

@@ -46,7 +46,7 @@ async function route(action,data) {
   if (action==='save') {
     const saved=await preferences.save(data);
     const status=await bot.status();
-    let live=true;
+    let live=status.status!=='unavailable' && status.status!=='updating';
     if(status.running) {
       try { await bot.request('settings',{},9000); }
       catch { live=false; }
@@ -70,6 +70,10 @@ const web=createServer({maxHeaderSize:4096,requestTimeout:12000}, async (req,res
   const send=(status,value)=>{res.writeHead(status,{'Content-Type':'application/json'}); res.end(JSON.stringify(value));};
   try {
     if(!key || req.headers.host!==host || (req.headers.origin && req.headers.origin!==origin)) return send(403,{});
+    if(req.method==='GET' && req.url==='/menu.jpg') {
+      const photo=await fs.promises.readFile(join(root,'games','data','menu.jpg'));
+      res.writeHead(200,{'Content-Type':'image/jpeg'});res.end(photo);return;
+    }
     if(req.method==='GET' && (/^\/assets\/[a-zA-Z0-9_-]+\.(js|css)$/.test(req.url) || req.url==='/')) {
       const name=req.url==='/'?'index.html':req.url.slice(1);
       const mime=name.endsWith('.html')?'text/html':name.endsWith('.js')?'text/javascript':'text/css';

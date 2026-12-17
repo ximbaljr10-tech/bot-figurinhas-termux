@@ -4,6 +4,7 @@ import {ArrowLeft,ArrowUpRight,Check,Camera,ChevronRight,Clock3,Heart,LogOut,Mes
   Pencil,RefreshCw,Search,SlidersHorizontal,UsersRound,MemoryStick,ShieldCheck,
   Sticker,LoaderCircle,UserRoundCog,Power} from 'lucide-react';
 import {Connection} from './connection.jsx';
+import {defaultMenu,menuText} from '../menu.mjs';
 import './style.css';
 
 const key=location.hash.slice(1) || sessionStorage.getItem('session');
@@ -21,7 +22,7 @@ async function api(action,data={}) {
   return value;
 }
 const items=[
-  ['identity','Meu bot','Nome e foto',UserRoundCog],
+  ['identity','Meu bot','Nome, foto e menu',UserRoundCog],
   ['groups','Grupos','Boas-vindas',UsersRound],
   ['messages','Mensagens','Respostas do bot',MessageCircleMore],
   ['commands','Comandos','O que fica ligado',SlidersHorizontal]
@@ -68,9 +69,13 @@ function Field({label,hint,children}){
 async function reducePhoto(file){
  if(!file || !/^image\/(jpeg|webp|png)$/.test(file.type)||file.size>10*1024*1024) throw Error('Escolha uma foto JPG, PNG ou WebP de até 10 MB.');
  const img=await createImageBitmap(file,{resizeWidth:640,resizeQuality:'medium'}).catch(()=>{throw Error('Não consegui abrir essa foto.')});
- const canvas=document.createElement('canvas'),s=Math.min(img.width,img.height);
- canvas.width=canvas.height=512;
- canvas.getContext('2d').drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,512,512);
+ const canvas=document.createElement('canvas'),scale=Math.min(1,640/Math.max(img.width,img.height));
+ canvas.width=Math.max(1,Math.round(img.width*scale));
+ canvas.height=Math.max(1,Math.round(img.height*scale));
+ const context=canvas.getContext('2d');
+ context.fillStyle='#102118';
+ context.fillRect(0,0,canvas.width,canvas.height);
+ context.drawImage(img,0,0,canvas.width,canvas.height);
  img.close();
  return canvas.toDataURL('image/jpeg',.84);
 }
@@ -78,12 +83,47 @@ function Duration({value}) {
  const min=Math.floor(value/60);
  return min?Math.floor(min/60)+'h '+(min%60)+'min':'< 1 min';
 }
+function MenuEditor({draft, change, run, busy}) {
+ const photo=draft.hidePhoto ? '' : draft.photo || '/menu.jpg';
+ const template=defaultMenu(draft.disabled);
+ function setPhoto(value,hidden=false) {
+   change('photo',value);
+   change('hidePhoto',hidden);
+ }
+ return <>
+  <h3>Foto do menu</h3>
+  <div className="menu-cover">
+   {photo ? <img src={photo} alt="Foto do menu"/> : <small>O menu será enviado só com texto.</small>}
+   <div>
+    <label className="photo"><Camera/>{photo?'Trocar foto':'Escolher foto'}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy}
+      onChange={e=>{const f=e.target.files[0];if(f)run(async()=>setPhoto(await reducePhoto(f)));e.target.value=''}}/></label>
+    {photo && <button className="plain" disabled={busy} onClick={()=>setPhoto('',true)}>Remover foto</button>}
+    {(draft.photo || draft.hidePhoto) && <button className="plain" disabled={busy} onClick={()=>setPhoto('')}>Usar foto original</button>}
+   </div>
+  </div>
+  <Field label="Nome no menu" hint="Seu perfil do WhatsApp continua igual."><input value={draft.name} maxLength={38} onChange={e=>change('name',e.target.value)}/></Field>
+  <details className="menu-edit">
+    <summary>Editar texto do {draft.prefix}menu</summary>
+    <Field label="Mensagem do menu" hint="Use {nome} para mostrar o nome do bot e ! antes de cada comando. O bot troca pelo símbolo do grupo.">
+      <textarea rows={9} maxLength={900} value={draft.menuText ?? template}
+        onChange={e=>change('menuText',e.target.value)}/>
+    </Field>
+    <button className="plain" onClick={()=>change('menuText',null)}>Restaurar texto original</button>
+    <small>O texto original acompanha os comandos que você liga e desliga. No personalizado, você escolhe o que aparece.</small>
+  </details>
+  <details className="menu-edit">
+    <summary>Ver como fica no grupo</summary>
+    <div className="bubble">{photo&&<img src={photo} alt=""/>}{menuText({...draft,menuText:draft.menuText?.trim()}).split('\n').map((line,i)=>
+      <div key={i} className={line.startsWith('> ')?'menu-note':''}>{!line?'\u00a0':line.replace(/^> /,'').split(/(\*[^*]+\*)/).map((part,k)=>k%2?<strong key={k}>{part.slice(1,-1)}</strong>:part)}</div>)}</div>
+  </details>
+ </>
+}
 function App(){
  const [info,setInfo]=useState(null), [page,setPage]=useState('home'), [busy,setBusy]=useState(false);
  const [draft,setDraft]=useState({}), [err,error]=useState(''), [notice,toast]=useState('');
  const [groups,setGroups]=useState(null),[group,select]=useState(null),[initial,setInitial]=useState({}),[query,search]=useState('');
  const [confirm,ask]=useState(false);
- const mergeStatus=value=>setInfo(current=>({...current,code:undefined,qr:undefined,pairingError:undefined,startupError:undefined,...value}));
+ const mergeStatus=value=>setInfo(current=>({config:current.config,revision:current.revision,...value}));
  const change=(k,v)=>{setDraft(c=>({...c,[k]:v}));error('');ask(false)};
  async function run(fn){
    if(busy)return;
@@ -106,7 +146,8 @@ function App(){
  useEffect(()=>{window.scrollTo(0,0)},[page]);
  useEffect(()=>{if(!notice)return;const id=setTimeout(()=>toast(''),3000);return()=>clearTimeout(id)},[notice]);
  function move(next,base=info.config){
-   setDraft(base); setInitial(base);setPage(next);error('');toast('');ask(false);
+   const fields=next==='identity' ? {...base,menuText:base.menuText || null} : base;
+   setDraft(fields); setInitial(fields);setPage(next);error('');toast('');ask(false);
  }
  function open(next){
    move(next);
@@ -130,6 +171,10 @@ function App(){
    run(async()=>{
      if(inGroup)await api('group',{id:group.id,patch});
      else {
+       if('menuText' in patch) {
+         patch.menuText=(patch.menuText || '').trim();
+         if(patch.menuText===defaultMenu(draft.disabled))patch.menuText='';
+       }
        const updated=await api('save',{patch,revision:info.revision});
        setInfo(updated);
        back();toast(updated.live===false?'Salvo para quando o bot ligar.':'Alterações salvas no bot');
@@ -140,7 +185,7 @@ function App(){
  }
  const filtered=groups?.filter(g=>g.name.toLowerCase().includes(query.toLowerCase()));
  const online=info?.online;
- const status=online?'Conectado':{starting:'Ligando', connecting:'Conectando', updating:'Atualizando', unavailable:'Sem resposta'}[info?.status] || 'Desligado';
+ const status=online?'Conectado':{starting:'Ligando', connecting:'Conectando', pairing:info?.waitingPhone?'Falta o número':'Pareando', updating:'Atualizando', unavailable:'Sem resposta'}[info?.status] || 'Desligado';
  if(page==='closed')return <section className="closed"><Heart/><h1>Painel fechado</h1><p>Para abrir de novo, use este comando no Termux.</p><pre>./painel.sh</pre></section>;
  if(!info)return <section className="closed">{err?<p>{err}</p>:<LoaderCircle className="spin"/>}</section>;
  return <>
@@ -153,10 +198,10 @@ function App(){
    {info.config.photo?<img alt="Foto do menu" src={info.config.photo}/>:<Mascot/>}
  </section>
  <button className="connection-entry" onClick={()=>move('connection')}>
-   <Power/><span>{online?'Gerenciar conexão':info.status==='updating'?'Atualização em andamento':info.running?'Ver conexão':info.paired?'Ligar bot':'Conectar WhatsApp'}</span><ChevronRight/>
+   <Power/><span>{online?'Gerenciar conexão':info.status==='updating'?'Atualização em andamento':info.status==='unavailable'?'Verificar conexão':info.status==='pairing'?'Continuar conexão':info.running?'Ver conexão':info.paired?'Ligar bot':'Conectar WhatsApp'}</span><ChevronRight/>
  </button>
- {info.running&&<div className="stats">
-   <span><Clock3/> <span>Ligado há<strong><Duration value={info.uptime}/></strong></span></span>
+ {info.running&&info.ram>0&&<div className="stats">
+   <span><Clock3/> <span>{online?'Ligado há':'Aberto há'}<strong><Duration value={info.uptime}/></strong></span></span>
    <span><MemoryStick/> <span>{info.partial?'RAM da conexão':'Memória em uso'}<strong>{info.ram} MB</strong></span></span>
    <button aria-label="Atualizar dados" onClick={()=>run(async()=>{setInfo(await api('info'));toast('Dados atualizados')})} disabled={busy}><RefreshCw className={busy?'spin':''}/></button>
  </div>}
@@ -167,13 +212,9 @@ function App(){
  <small className="center">Fechar o painel mantém o bot como está.</small>
  </>:<h1>{inGroup?group.name:page==='connection'?'Conexão do WhatsApp':items.find(i=>i[0]===page)?.[1]}</h1>}
  {page==='connection'&&<Connection info={info} busy={busy}
-   onStart={(method,phone)=>control('start',{method,phone})} onStop={()=>control('stop')} onUnlink={()=>control('unlink')}/>}
+   onStart={(method,phone)=>control('start',{method,phone})} onStop={()=>control('stop')} onUnlink={()=>control('unlink')} onRefresh={()=>control('status')}/>}
  {page==='identity'&&<>
-  <div className="profile">{draft.photo?<img alt="Foto do menu" src={draft.photo}/>:<Mascot/>}
-    <div><label className="photo"><Camera/>Escolher foto<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>{const f=e.target.files[0];if(f)run(async()=>change('photo',await reducePhoto(f)));e.target.value=''}}/></label>
-    {draft.photo&&<button className="plain" onClick={()=>change('photo','')}>Remover foto</button>}</div>
-  </div>
-  <Field label="Nome no menu" hint="A foto e o nome aparecem no menu do bot. Seu perfil do WhatsApp continua igual."><input value={draft.name} maxLength={38} onChange={e=>change('name',e.target.value)}/></Field>
+  <MenuEditor draft={draft} change={change} run={run} busy={busy}/>
   <h3>Símbolo dos comandos</h3>
   <div className="symbols">{[...new Set(['!','#','.','/','+',initial.prefix])].map(p=><button key={p} aria-pressed={draft.prefix===p} onClick={()=>change('prefix',p)}>{p}</button>)}</div>
   <small>Exemplo de uso <b>{draft.prefix}s</b> e <b>{draft.prefix}menu</b>. Grupos com vários símbolos mantêm a própria lista.</small>
