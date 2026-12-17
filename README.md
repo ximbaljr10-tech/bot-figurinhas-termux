@@ -27,7 +27,7 @@ O [guia em TXT](INSTALAR-TERMUX.txt) explica como usar QR, escolher o prefixo e 
 ## [Painel no celular](https://psevens.online/termux/#painel)
 
 Se você instalou uma versão antiga pelo Git, [atualize uma vez](https://psevens.online/termux/#atualizar).
-Com o bot ligado, abra outra sessão no Termux e use um comando por vez.
+Abra o Termux e use um comando por vez. Se o bot já estiver rodando na tela, abra uma nova sessão do Termux.
 
 ```bash
 cd "$HOME/bot-figurinhas-termux"
@@ -35,13 +35,14 @@ cd "$HOME/bot-figurinhas-termux"
 ```
 
 O navegador abre no próprio celular. Se precisar, toque no link do Termux. Não compartilhe o link.
-Ele contém uma chave temporária. Abrir outro link invalida o anterior. Fechar o painel ou ficar 10 minutos sem usar a página encerra o acesso local e mantém o bot ligado.
+Ele contém uma chave temporária. Abrir outro link invalida o anterior. Fechar o painel ou ficar 10 minutos sem usar a página encerra o acesso local. O bot continua no estado em que estava.
 
+- **Conexão** mostra se o bot está desligado, conectando ou conectado. Ligue com a sessão salva, conecte pelo QR ou com seu número, desligue ou desvincule o aparelho. O mesmo WhatsApp também pode ser usado pelo `./ligar.sh`.
 - **Meu bot** muda o nome e a foto do menu, o símbolo dos comandos e um dono adicional. Os donos de `bot.conf` continuam valendo. Grupos com vários prefixos mantêm a lista deles.
-- **Grupos** carrega nomes sob demanda. Escolha um para configurar figurinhas automáticas, brincadeiras, boas-vindas e moderação.
+- **Grupos** carrega os nomes quando o bot está conectado. Escolha um para configurar figurinhas automáticas, brincadeiras, boas-vindas e moderação.
 - **Mensagens** personaliza a espera e a resposta para comandos desconhecidos.
 - **Comandos** liga ou desliga sete tipos de comando. As preferências ficam na pasta privada de dados do bot.
 
-O painel usa a conexão e o processo do bot. A página só é servida em 127.0.0.1. A memória exibida é a soma da memória residente da conexão e do núcleo C++ quando disponível, sem incluir o navegador. Toque na seta circular para atualizar.
+O painel abre com o bot desligado e salva as suas preferências. O bot aplica essas mudanças ao ligar. Só a lista de grupos depende do WhatsApp conectado. A página só é servida em 127.0.0.1. A memória exibida é a da conexão e do núcleo C++ quando disponível.
 
 Para desenvolver a interface, use `npm ci` e `npm run build` dentro de `painel/` e inclua `painel/dist/` na publicação. Quem usa o bot já recebe a página pronta.

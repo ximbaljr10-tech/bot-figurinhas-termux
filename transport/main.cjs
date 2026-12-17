@@ -102,8 +102,10 @@ let pairingEpoch = 0;
 let attemptedEpoch;
 let codeRequest;
 let pairingCode;
+let pairingError;
 let lastQr;
 let wasConnected = false;
+let unlinking = false;
 const needsPairing = () => !shuttingDown && !conn.authState.creds.registered;
 
 function askPhone() {
@@ -142,6 +144,7 @@ function requestCode() {
   }
   const epoch = pairingEpoch;
   attemptedEpoch = epoch;
+  pairingError = undefined;
   terminal.requesting();
   codeRequest = conn.requestPairingCode(phone).then(code => {
     if (epoch !== pairingEpoch || !needsPairing()) return;
@@ -151,6 +154,7 @@ function requestCode() {
     terminal.code(pairingCode);
   }).catch(error => {
     if (epoch !== pairingEpoch || !needsPairing()) return;
+    pairingError = 'O WhatsApp não gerou o código. Confira o número e tente novamente.';
     console.warn('[PAREAMENTO]', error?.code || error?.name || 'Error');
     console.error('O WhatsApp não aceitou o pedido. Confira o número e rode ./ligar.sh de novo.');
   }).finally(() => {
@@ -194,6 +198,21 @@ function requestReportEvent(event,payload) {
 }
 const panel = require('./panel.cjs').installPanel({
   state, conn, core, request:requestReportEvent, changed:settings=>antibot.configure(settings),
+  pairing:() => conn.authState.creds.registered ? {} : {
+    method:pairing ? 'code' : 'qr', code:pairingReady ? pairingCode : undefined, qr:lastQr, error:pairingError,
+  },
+  async terminate(action) {
+    if (action==='unlink') {
+      unlinking=true;
+      try { await conn.unlink(); }
+      catch {
+        throw Object.assign(new Error('Não consegui desvincular. Remova o aparelho em Aparelhos conectados no WhatsApp.'),{public:true});
+      } finally { unlinking=false; }
+    }
+    const exitCode = process.env.P7_BACKGROUND === '1' ? 75 : 0;
+    setTimeout(() => void stop(exitCode), 80);
+    return {};
+  },
 });
 function keep(map, key, value, max = 4096) {
   map.delete(key);
@@ -756,6 +775,7 @@ conn.ev.on('connection.update', update => {
     ++pairingEpoch;
     pairingReady = false;
     pairingCode = undefined;
+    pairingError = undefined;
     lastQr = undefined;
     phonePrompt?.close();
     if (wasConnected) console.info('WhatsApp reconectado.');
@@ -767,7 +787,7 @@ conn.ev.on('connection.update', update => {
     lastQr = undefined;
     if (update.isLogout) {
       console.error('Sessão desconectada pelo WhatsApp.');
-      void stop(1);
+      if (!unlinking) void stop(process.env.P7_BACKGROUND === '1' ? 75 : 1);
     } else if (pairingCode && needsPairing()) {
       console.info('O WhatsApp caiu. Reconectando e tentando manter o código.');
     }
@@ -798,5 +818,8 @@ async function stop(code) {
 core.on('exit',code => void stop(code || 0));
 process.once('SIGINT',() => void stop(0));
 process.once('SIGTERM',() => void stop(0));
+if (process.env.P7_PANEL_START === '1') setTimeout(() => {
+  if (needsPairing()) void stop(75);
+},300000).unref();
 terminal.connecting();
 conn.connect().catch(error => console.error('WhatsApp:',error.message));

@@ -2,7 +2,8 @@ import React, {useEffect,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {ArrowLeft,ArrowUpRight,Check,Camera,ChevronRight,Clock3,Heart,LogOut,MessageCircleMore,
   Pencil,RefreshCw,Search,SlidersHorizontal,UsersRound,MemoryStick,ShieldCheck,
-  Sticker,LoaderCircle,UserRoundCog} from 'lucide-react';
+  Sticker,LoaderCircle,UserRoundCog,Power} from 'lucide-react';
+import {Connection} from './connection.jsx';
 import './style.css';
 
 const key=location.hash.slice(1) || sessionStorage.getItem('session');
@@ -13,7 +14,7 @@ const ended='Abra o painel de novo pelo Termux.';
 async function api(action,data={}) {
   if(!key) throw Error(ended);
   const r=await fetch('/api/'+action,{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
-    body:JSON.stringify(data),signal:AbortSignal.timeout(25000)}).catch(()=>{throw Error(ended)});
+    body:JSON.stringify(data),signal:AbortSignal.timeout(34000)}).catch(()=>{throw Error(ended)});
   if(r.status===403) throw Error(ended);
   const value=await r.json();
   if(!r.ok) throw Error(value.error || 'Não consegui salvar. Confira os campos.');
@@ -82,6 +83,7 @@ function App(){
  const [draft,setDraft]=useState({}), [err,error]=useState(''), [notice,toast]=useState('');
  const [groups,setGroups]=useState(null),[group,select]=useState(null),[initial,setInitial]=useState({}),[query,search]=useState('');
  const [confirm,ask]=useState(false);
+ const mergeStatus=value=>setInfo(current=>({...current,code:undefined,qr:undefined,pairingError:undefined,...value}));
  const change=(k,v)=>{setDraft(c=>({...c,[k]:v}));error('');ask(false)};
  async function run(fn){
    if(busy)return;
@@ -90,6 +92,17 @@ function App(){
    finally{setBusy(false)}
  }
  useEffect(()=>{run(async()=>setInfo(await api('info')))},[]);
+ useEffect(()=>{
+   if(!info || page==='closed' || busy) return;
+   let current=true;
+   async function refresh(){
+     if(document.hidden)return;
+     try {const value=await api('status');if(current)mergeStatus(value)}
+     catch(e){if(current&&e.message===ended)setPage('closed')}
+   }
+   const id=setInterval(refresh,2000);
+   return ()=>{current=false;clearInterval(id)}
+ },[!!info,page,busy]);
  useEffect(()=>{window.scrollTo(0,0)},[page]);
  useEffect(()=>{if(!notice)return;const id=setTimeout(()=>toast(''),3000);return()=>clearTimeout(id)},[notice]);
  function move(next,base=info.config){
@@ -99,7 +112,13 @@ function App(){
    move(next);
    if(next==='groups' && !groups) loadGroups();
  }
- function loadGroups(){run(async()=>setGroups(await api('groups')))}
+ function loadGroups(){if(info.online)run(async()=>setGroups(await api('groups')))}
+ function control(action, data){
+   run(async()=>{
+     mergeStatus(await api(action,data));
+     if(action!=='start')setGroups(null);
+   });
+ }
  function edit(g){run(async()=>{const v=await api('group',{id:g.id});select(g);move('edit',v)})}
  const patch=Object.fromEntries(Object.entries(draft).filter(([k,v])=>v!==initial[k]));
  const dirty=Object.keys(patch).length>0;
@@ -113,34 +132,42 @@ function App(){
      else {
        const updated=await api('save',{patch,revision:info.revision});
        setInfo(updated);
+       back();toast(updated.live===false?'Salvo para quando o bot ligar.':'Alterações salvas no bot');
+       return;
      }
      back();toast('Alterações salvas no bot');
    })
  }
  const filtered=groups?.filter(g=>g.name.toLowerCase().includes(query.toLowerCase()));
  const online=info?.online;
+ const status=online?'Conectado':info?.running?'Conectando':'Desligado';
  if(page==='closed')return <section className="closed"><Heart/><h1>Painel fechado</h1><p>Para abrir de novo, use este comando no Termux.</p><pre>./painel.sh</pre></section>;
  if(!info)return <section className="closed">{err?<p>{err}</p>:<LoaderCircle className="spin"/>}</section>;
  return <>
  <header>{home?<strong><b>P7</b> PSevens</strong>:<button className="back" onClick={back} disabled={busy}><ArrowLeft/>Voltar</button>}
- <span className={'status '+(online?'on':'')}><i/>{online?'Conectado':'Sem conexão'}</span></header>
+ <span className={'status '+(online?'on':'')}><i/>{status}</span></header>
  {notice&&<div className="toast" role="status"><Check/>{notice}</div>}
  {home?<><section className="hero">
    <div><small>MEU BOT</small><h1>{info.config.name}</h1>
    <button onClick={()=>open('identity')}><Pencil size={15}/>Editar perfil</button></div>
    {info.config.photo?<img alt="Foto do menu" src={info.config.photo}/>:<Mascot/>}
  </section>
- <div className="stats">
+ <button className="connection-entry" onClick={()=>move('connection')}>
+   <Power/><span>{online?'Gerenciar conexão':info.running?'Ver conexão':info.paired?'Ligar bot':'Conectar WhatsApp'}</span><ChevronRight/>
+ </button>
+ {info.running&&<div className="stats">
    <span><Clock3/> <span>Ligado há<strong><Duration value={info.uptime}/></strong></span></span>
    <span><MemoryStick/> <span>{info.partial?'RAM da conexão':'Memória em uso'}<strong>{info.ram} MB</strong></span></span>
    <button aria-label="Atualizar dados" onClick={()=>run(async()=>{setInfo(await api('info'));toast('Dados atualizados')})} disabled={busy}><RefreshCw className={busy?'spin':''}/></button>
- </div>
+ </div>}
  <h2>O que quer mudar?</h2>
  <nav>{items.map(([id,label,desc,Icon])=><button key={id} onClick={()=>open(id)} disabled={busy}>
    <span className="tile"><Icon/><ArrowUpRight/></span>{label}<small>{desc}</small></button>)}</nav>
  <button className="exit" onClick={()=>run(async()=>{await api('close');sessionStorage.clear();setPage('closed')})}><LogOut/>Fechar painel</button>
- <small className="center">Seu bot continua ligado.</small>
- </>:<h1>{inGroup?group.name:items.find(i=>i[0]===page)?.[1]}</h1>}
+ <small className="center">Fechar o painel mantém o bot como está.</small>
+ </>:<h1>{inGroup?group.name:page==='connection'?'Conexão do WhatsApp':items.find(i=>i[0]===page)?.[1]}</h1>}
+ {page==='connection'&&<Connection info={info} busy={busy}
+   onStart={(method,phone)=>control('start',{method,phone})} onStop={()=>control('stop')} onUnlink={()=>control('unlink')}/>}
  {page==='identity'&&<>
   <div className="profile">{draft.photo?<img alt="Foto do menu" src={draft.photo}/>:<Mascot/>}
     <div><label className="photo"><Camera/>Escolher foto<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>{const f=e.target.files[0];if(f)run(async()=>change('photo',await reducePhoto(f)));e.target.value=''}}/></label>
@@ -167,7 +194,8 @@ function App(){
  </>}
  {page==='groups'&&<>
  <p>Escolha um grupo para mudar as regras dele.</p>
- {busy?<div className="loading"><LoaderCircle className="spin"/>Carregando…</div>:!groups?<button className="plain" onClick={loadGroups}>Tentar de novo</button>:<>
+ {!online?<button className="plain" onClick={()=>move('connection')}>Conectar para ver grupos<ChevronRight/></button>:
+ busy?<div className="loading"><LoaderCircle className="spin"/>Carregando…</div>:!groups?<button className="plain" onClick={loadGroups}>Carregar grupos</button>:<>
  <div className="search"><Search/><input placeholder="Buscar grupo" aria-label="Buscar grupo" value={query} onChange={e=>search(e.target.value)}/></div>
  <div className="list">{filtered.map(g=><button className="group" key={g.id} onClick={()=>edit(g)}><UsersRound/><span>{g.name}<small>{g.admin?'Bot é administrador':'Bot é participante'}</small></span><ChevronRight/></button>)}</div>
  {!filtered.length&&<p>Nenhum grupo encontrado.</p>}</>}

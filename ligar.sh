@@ -24,7 +24,7 @@ case ${1:-codigo} in
     fi
     export PSEVENS_CONN_METHOD=pairing PSEVENS_PHONE=$phone
     ;;
-  qr)
+  sessao|qr)
     unset PSEVENS_CONN_METHOD PSEVENS_PHONE
     ;;
   *) printf '%s\n' 'Use ./ligar.sh ou ./ligar.sh qr.' >&2; exit 1 ;;

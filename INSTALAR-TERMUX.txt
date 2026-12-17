@@ -111,11 +111,15 @@ PAINEL NO CELULAR (OPCIONAL)
 https://psevens.online/termux/#painel
 
 Instalou antes do painel? Atualize uma vez pelo passo 2.
-Deixe o bot ligado e abra outra sessão no Termux.
-Deslize da borda esquerda para a direita e toque em New session.
+Pode abrir direto, mesmo com o bot desligado. Se ele já estiver rodando na tela,
+deslize da borda esquerda para a direita e toque em New session.
 
 cd "$HOME/bot-figurinhas-termux"
 ./painel.sh
+
+No painel, use Conectar WhatsApp para escanear o QR ou gerar um código
+com o seu número. Se já conectou antes, toque em Ligar bot.
+Para usar pelo terminal, ./ligar.sh continua funcionando.
 
 Se o navegador não abrir, toque no link que aparecer no Termux.
 Esse link é pessoal e só funciona no seu celular. Não compartilhe.
