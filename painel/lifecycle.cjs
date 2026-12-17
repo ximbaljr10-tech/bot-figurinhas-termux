@@ -6,16 +6,20 @@ const { join } = require('node:path');
 const { promisify } = require('node:util');
 const { setTimeout: delay } = require('node:timers/promises');
 const { call, failure } = require('./socket.cjs');
+const { transportOwner } = require('./transport-lock.cjs');
 const exec = promisify(execFile);
 
 function openLifecycle(state, root) {
   const socket = join(state,'bot.sock');
   const lock = join(state,'transport.lock');
+  const updateLock = join(state,'update.lock');
   const script = join(root,'ligar.sh');
   const auth = join(state,'wa.sqlite');
   const request = (action, data, timeout) => call(socket, action, data, timeout);
-  async function free() {
-    try { await exec('flock',['-n','-E','75',lock,'true']); return true; }
+  let launching;
+  let startError='';
+  async function free(path=lock) {
+    try { await exec('flock',['-n','-E','75',path,'true']); return true; }
     catch (error) { if (error.code === 75) return false; throw error; }
   }
   function savedNumber() {
@@ -30,19 +34,27 @@ function openLifecycle(state, root) {
     finally { db?.close(); }
   }
   async function status() {
-    try { return await request('status',{},900); }
+    if (!await free(updateLock)) return {status:'updating', running:false, online:false, uptime:0, ram:0};
+    try {
+      const connected=await request('status',{},900);
+      startError='';
+      return connected;
+    }
     catch (error) {
       if (!['ENOENT','ECONNREFUSED','ECONNRESET','ETIMEDOUT'].includes(error.code)) throw error;
-      const running = !await free();
+      const held = !await free();
       const number = savedNumber();
-      return { running, online:false, status:running ? 'starting' : 'off',
-        paired:!!number, number, uptime:0, ram:0 };
+      const starting = Boolean(launching && !launching.cancelled && Date.now()<launching.deadline);
+      return {running:held || starting, online:false, status:starting ? 'starting' : held ? 'unavailable' : 'off',
+        paired:!!number, number, uptime:0, ram:0,
+        startupError:held || starting ? '' : startError};
     }
   }
   async function start({method, phone}) {
     if (!['saved','qr','code'].includes(method)) throw failure('Escolha uma forma de conectar.');
     if (method === 'code' && !/^[1-9]\d{6,14}$/.test(phone || '')) throw failure('Digite o número com código do país e DDD, tudo junto.');
     const current = await status();
+    if (current.status==='updating') throw failure('Aguarde a atualização terminar.');
     if (current.running) {
       if (current.online && method === 'saved') return current;
       throw failure('O bot já está aberto. Desligue antes de iniciar uma nova conexão.');
@@ -53,22 +65,40 @@ function openLifecycle(state, root) {
       if (!existsSync(join(root,path))) throw failure('Termine a instalação com bash instalar.sh no Termux.');
     }
     const args = method==='code' ? ['codigo',phone] : method==='qr' ? ['qr'] : ['sessao'];
+    startError='';
     const child = spawn('bash',[script,...args],{cwd:root, detached:true, stdio:'ignore',
       env:{...process.env, YESTE_CPP_STATE:state, P7_PANEL_START:'1'}});
     child.unref();
-    return new Promise((resolve,reject) => {
-      const dead = (error) => { clearTimeout(timer); reject(error); };
-      child.once('error', dead);
-      child.once('exit', () => dead(failure('O bot não iniciou. Abra ./ligar.sh no Termux para ver o erro.')));
-      const timer = setTimeout(() => {
-        child.removeListener('error',dead);
-        child.removeAllListeners('exit');
-        resolve({running:true, online:false, status:'starting', paired:current.paired, number:current.number, uptime:0, ram:0});
-      }, 350);
-    });
+    const attempt={child,deadline:Date.now()+15000,timer:null,cancelled:false};
+    launching=attempt;
+    const finish = code => {
+      clearTimeout(attempt.timer);
+      if(launching===attempt) launching=undefined;
+      if(code && !attempt.cancelled && !startError)
+        startError='O bot parou ao iniciar. Confira a instalação ou abra ./ligar.sh para ver o erro.';
+    };
+    child.once('exit',finish);
+    child.once('error',()=>finish(1));
+    attempt.timer=setTimeout(async()=>{
+      if(launching!==attempt || attempt.cancelled) return;
+      try { await request('status',{},900); }
+      catch {
+        if(launching!==attempt || attempt.cancelled) return;
+        startError='O bot não terminou de iniciar. Tente ligar novamente.';
+        child.kill('SIGTERM');
+      }
+    },15000);
+    attempt.timer.unref();
+    // A successful spawn is not proof of a bridge or of an open WhatsApp session.
+    await delay(350);
+    return status();
   }
-  async function stop(action) {
+  async function stop(action, {duringUpdate=false}={}) {
+    if(!duringUpdate && !await free(updateLock)) throw failure('O bot está atualizando.');
+    startError='';
+    if(launching) launching.cancelled=true;
     if (await free()) {
+      if(launching?.child.pid) launching.child.kill('SIGTERM');
       if (action === 'unlink') {
         // A stopped process has no active connection to revoke. Remove its local
         // session while holding the same lock used by both start methods.
@@ -82,7 +112,15 @@ function openLifecycle(state, root) {
     catch (error) {
       if (error.public) throw error;
       if (await free()) return status();
-      throw failure('O bot ainda está iniciando. Aguarde um pouco ou desligue pelo Termux.');
+      if(action==='unlink') throw failure('Desligue o bot antes de esquecer a sessão salva.');
+      const child=launching?.child;
+      if(child && child.exitCode===null && child.signalCode===null && child.pid) child.kill('SIGTERM');
+      else {
+        const owner=transportOwner(lock,root);
+        if(!owner) throw failure('O bot está aberto sem responder ao painel. Pare a sessão antiga no Termux e abra o painel novamente.');
+        try { process.kill(owner,'SIGTERM'); }
+        catch(error) { if(error.code!=='ESRCH') throw error; }
+      }
     }
     for(let attempt=0;attempt<44;attempt++) {
       if (await free()) return status();

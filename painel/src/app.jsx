@@ -83,7 +83,7 @@ function App(){
  const [draft,setDraft]=useState({}), [err,error]=useState(''), [notice,toast]=useState('');
  const [groups,setGroups]=useState(null),[group,select]=useState(null),[initial,setInitial]=useState({}),[query,search]=useState('');
  const [confirm,ask]=useState(false);
- const mergeStatus=value=>setInfo(current=>({...current,code:undefined,qr:undefined,pairingError:undefined,...value}));
+ const mergeStatus=value=>setInfo(current=>({...current,code:undefined,qr:undefined,pairingError:undefined,startupError:undefined,...value}));
  const change=(k,v)=>{setDraft(c=>({...c,[k]:v}));error('');ask(false)};
  async function run(fn){
    if(busy)return;
@@ -140,7 +140,7 @@ function App(){
  }
  const filtered=groups?.filter(g=>g.name.toLowerCase().includes(query.toLowerCase()));
  const online=info?.online;
- const status=online?'Conectado':info?.running?'Conectando':'Desligado';
+ const status=online?'Conectado':{starting:'Ligando', connecting:'Conectando', updating:'Atualizando', unavailable:'Sem resposta'}[info?.status] || 'Desligado';
  if(page==='closed')return <section className="closed"><Heart/><h1>Painel fechado</h1><p>Para abrir de novo, use este comando no Termux.</p><pre>./painel.sh</pre></section>;
  if(!info)return <section className="closed">{err?<p>{err}</p>:<LoaderCircle className="spin"/>}</section>;
  return <>
@@ -153,7 +153,7 @@ function App(){
    {info.config.photo?<img alt="Foto do menu" src={info.config.photo}/>:<Mascot/>}
  </section>
  <button className="connection-entry" onClick={()=>move('connection')}>
-   <Power/><span>{online?'Gerenciar conexão':info.running?'Ver conexão':info.paired?'Ligar bot':'Conectar WhatsApp'}</span><ChevronRight/>
+   <Power/><span>{online?'Gerenciar conexão':info.status==='updating'?'Atualização em andamento':info.running?'Ver conexão':info.paired?'Ligar bot':'Conectar WhatsApp'}</span><ChevronRight/>
  </button>
  {info.running&&<div className="stats">
    <span><Clock3/> <span>Ligado há<strong><Duration value={info.uptime}/></strong></span></span>

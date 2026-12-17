@@ -18,7 +18,7 @@ Na primeira instalação, o Termux pode levar alguns minutos preparando o bot. Q
 
 ## Guias para quem já instalou
 
-- [Atualizar o bot](https://psevens.online/termux/#atualizar) pelo celular.
+- [Atualizar o bot](https://psevens.online/termux/#atualizar) pelo celular. O bot é desligado durante a instalação. Depois, escolha como quer ligar.
 - [Deixar o bot ligado](https://psevens.online/termux/#ligado) depois de conectar o WhatsApp.
 - [Editar com ChatGPT](https://psevens.online/termux/#ia) pelo Codex no Termux.
 

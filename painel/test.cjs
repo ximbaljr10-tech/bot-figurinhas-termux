@@ -74,7 +74,7 @@ test('Painel abre e salva sem bot, reconhece o bot ligado e persiste após desli
   assert.equal(applied.prefix,'#');
   assert.equal(panel.config.prefix,'#');
   const again=open(state);
-  assert.equal((await web.post('info')).status,403);
+  await assert.rejects(web.post('info'));
   web=again;
   await web.get('close');
   assert.equal((await call(join(state,'bot.sock'),'status')).online,true);
@@ -83,4 +83,62 @@ test('Painel abre e salva sem bot, reconhece o bot ligado e persiste após desli
   web=open(state);
   assert.equal((await web.get('info')).config.prefix,'#');
   assert.equal((await web.get('status')).running,false);
+});
+
+test('Um bot antigo com a trava aparece sem resposta e pode ser parado pelo painel',async t=>{
+  const root=fs.mkdtempSync(join(tmpdir(),'p7-old-'));
+  const state=join(root,'state');
+  fs.mkdirSync(state);
+  fs.mkdirSync(join(root,'transport'));
+  fs.writeFileSync(join(root,'transport/main.cjs'),'setInterval(()=>{},1000);');
+  const child=spawn('flock',['-F',join(state,'transport.lock'),process.execPath,'transport/main.cjs'],
+    {cwd:root,stdio:'ignore'});
+  t.after(()=>{
+    if(child.exitCode===null && child.signalCode===null)child.kill();
+    fs.rmSync(root,{recursive:true,force:true});
+  });
+  const {openLifecycle}=require('./lifecycle.cjs');
+  const bot=openLifecycle(state,root);
+  await waitFor(async()=>{
+    const {transportOwner}=require('./transport-lock.cjs');
+    return transportOwner(join(state,'transport.lock'),root)===child.pid;
+  });
+  assert.equal((await bot.status()).status,'unavailable');
+  assert.equal((await bot.stop('stop')).status,'off');
+});
+
+test('Atualização para o bot, bloqueia nova partida e preserva a sessão',async t=>{
+  const fixture=fs.mkdtempSync(join(tmpdir(),'p7-update-'));
+  const state=join(fixture,'state');
+  fs.mkdirSync(state);
+  fs.mkdirSync(join(fixture,'transport'));
+  fs.mkdirSync(join(fixture,'painel'));
+  for(const name of ['bot.sh','ligar.sh'])fs.copyFileSync(join(root,name),join(fixture,name));
+  for(const name of ['lifecycle.cjs','transport-lock.cjs','parar.cjs','socket.cjs'])
+    fs.copyFileSync(join(__dirname,name),join(fixture,'painel',name));
+  fs.writeFileSync(join(fixture,'transport/main.cjs'),'setInterval(()=>{},1000);');
+  fs.writeFileSync(join(fixture,'instalar.sh'),'touch "$YESTE_CPP_STATE/installing"; sleep 1');
+  fs.writeFileSync(join(state,'wa.sqlite'),'session-test');
+  const legacy=spawn('flock',['-F',join(state,'transport.lock'),process.execPath,'transport/main.cjs'],
+    {cwd:fixture,stdio:'ignore'});
+  const {openLifecycle}=require('./lifecycle.cjs');
+  const bot=openLifecycle(state,fixture);
+  let update;
+  t.after(()=>{
+    for(const child of [legacy,update])
+      if(child && child.exitCode===null && child.signalCode===null)child.kill();
+    fs.rmSync(fixture,{recursive:true,force:true});
+  });
+  await waitFor(async()=> (await bot.status()).status==='unavailable');
+  update=spawn('bash',['bot.sh','atualizar'],{
+    cwd:fixture,env:{...process.env,YESTE_CPP_STATE:state,PM2_HOME:join(fixture,'pm2')},stdio:'ignore'
+  });
+  const finished=new Promise(resolve=>update.once('exit',resolve));
+  await waitFor(()=>fs.existsSync(join(state,'installing')));
+  assert.equal((await bot.status()).status,'updating');
+  await assert.rejects(bot.start({method:'qr'}),/Aguarde a atualização/);
+  assert.equal(await finished,0);
+  assert.equal((await bot.status()).status,'off');
+  assert.equal(fs.readFileSync(join(state,'wa.sqlite'),'utf8'),'session-test');
+  assert.ok(legacy.signalCode==='SIGTERM' || legacy.exitCode!==null);
 });

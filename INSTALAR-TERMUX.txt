@@ -35,15 +35,17 @@ Para ver os outros comandos, mande !menu.
 
 2. ATUALIZAR O BOT
 
-Se o bot estiver aberto na tela, aperte Ctrl+C.
 Use os códigos abaixo se você instalou com o passo 1.
+A atualização desliga o bot e guarda sua sessão.
 Se aparecer erro, pare e chame o P7.
 
 cd "$HOME/bot-figurinhas-termux"
 git pull --ff-only
 bash bot.sh atualizar
 
-O bot vai ligar de novo. Teste !ping no grupo.
+Ao terminar, abra ./painel.sh ou use ./ligar.sh.
+No painel, toque em Conectar WhatsApp se você ainda não vinculou um número.
+Se já tiver uma sessão, toque em Ligar bot. Quando conectar, teste !ping no grupo.
 
 
 3. DEIXAR O BOT LIGADO

@@ -66,7 +66,7 @@ function installPanel({state, conn, core, request, changed, pairing, terminate})
     throw failure('Opção indisponível.');
   }
   const bridge = listen(join(state,'bot.sock'),route);
-  bridge.ready.then(apply).catch(()=>console.warn('Confira o painel do bot.'));
+  bridge.ready.then(apply).catch(()=>console.warn('Não consegui preparar o controle pelo painel.'));
   return {get config(){return config;}, stop:bridge.stop};
 }
 

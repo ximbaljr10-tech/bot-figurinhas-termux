@@ -7,7 +7,7 @@ export function Connection({info, busy, onStart, onStop, onUnlink}) {
   const [confirmation, confirm] = useState(false);
   const [copied, setCopied] = useState(false);
   const number = info.number ? '+'+info.number : '';
-  const pair = info.running && !info.paired && !info.online;
+  const pair = info.running && !info.paired && !info.online && info.status!=='unavailable';
   const off = !info.running;
 
   async function copy() {
@@ -17,7 +17,13 @@ export function Connection({info, busy, onStart, onStop, onUnlink}) {
     } catch { setCopied(false); }
   }
 
+  if(info.status==='updating')return <section className="connection">
+    <div className="pair-box"><div className="loading"><LoaderCircle className="spin"/>Atualizando o bot no Termux…</div></div>
+  </section>;
   return <section className="connection">
+    {info.startupError && <p role="alert">{info.startupError}</p>}
+    {info.status==='unavailable' && <p>O bot abriu sem responder ao painel. Desligue e ligue novamente.</p>}
+    {info.running && info.paired && !info.online && info.pairingError && <p role="alert">{info.pairingError}</p>}
     {number && <div className="saved-number"><Smartphone/><span>{info.online ? 'WhatsApp conectado' : 'Número salvo'}<strong>{number}</strong></span></div>}
     {off && info.paired && <button className="save" disabled={busy} onClick={()=>onStart('saved')}><Power/>Ligar bot</button>}
     {off && !info.paired && <>

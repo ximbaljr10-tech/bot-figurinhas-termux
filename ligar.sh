@@ -15,6 +15,10 @@ export TZ=${TZ:-America/Sao_Paulo}
 export YESTE_CPP_STATE=${YESTE_CPP_STATE:-"$PWD/state"}
 export YESTE_STREAM_MEDIA_TO_DISK=1
 mkdir -p -- "$YESTE_CPP_STATE"
+if ! flock -n "$YESTE_CPP_STATE/update.lock" true; then
+  printf '%s\n' 'Aguarde a atualização do bot terminar.' >&2
+  exit 75
+fi
 case ${1:-codigo} in
   codigo|código)
     phone=${2:-}

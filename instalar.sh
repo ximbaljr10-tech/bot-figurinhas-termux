@@ -26,7 +26,7 @@ passo 'Conferindo tudo' 'Testando o bot…' '' ./build/yeste-cpp --check
 passo 'Conferindo tudo' 'Testando a conexão…' '' node transport/main.cjs --check
 etapa='✓ Pronto!'
 if [[ ${P7_ATUALIZANDO:-0} == 1 ]]; then
-  mostrar 'Ligando o bot…'
+  mostrar 'Atualização concluída' 'Abra ./painel.sh ou use ./ligar.sh.'
 else
   mostrar 'Para conectar seu WhatsApp' './ligar.sh'
 fi

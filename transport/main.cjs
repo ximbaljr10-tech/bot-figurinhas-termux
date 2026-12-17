@@ -198,7 +198,7 @@ function requestReportEvent(event,payload) {
 }
 const panel = require('./panel.cjs').installPanel({
   state, conn, core, request:requestReportEvent, changed:settings=>antibot.configure(settings),
-  pairing:() => conn.authState.creds.registered ? {} : {
+  pairing:() => conn.authState.creds.registered ? {error:pairingError} : {
     method:pairing ? 'code' : 'qr', code:pairingReady ? pairingCode : undefined, qr:lastQr, error:pairingError,
   },
   async terminate(action) {
@@ -796,6 +796,7 @@ conn.ev.on('connection.update', update => {
     if (pairing) pairingAvailable();
     else if (lastQr !== update.qr) {
       lastQr = update.qr;
+      pairingError = undefined;
       terminal.qr();
       qrcode.generate(update.qr, { small: true });
     }
@@ -818,8 +819,17 @@ async function stop(code) {
 core.on('exit',code => void stop(code || 0));
 process.once('SIGINT',() => void stop(0));
 process.once('SIGTERM',() => void stop(0));
-if (process.env.P7_PANEL_START === '1') setTimeout(() => {
-  if (needsPairing()) void stop(75);
+const fromPanel=process.env.P7_PANEL_START === '1';
+const initialConnection=fromPanel ? setTimeout(() => {
+  if (!wasConnected && !pairingCode && !lastQr)
+    pairingError='O WhatsApp demorou para responder. Cancele a conexão e tente novamente.';
+},30000) : null;
+initialConnection?.unref();
+if (fromPanel) setTimeout(() => {
+  if (!wasConnected && needsPairing()) void stop(75);
 },300000).unref();
 terminal.connecting();
-conn.connect().catch(error => console.error('WhatsApp:',error.message));
+conn.connect().catch(error => {
+  if (fromPanel && needsPairing()) pairingError='Não consegui conectar ao WhatsApp. Cancele e tente novamente.';
+  console.error('WhatsApp:',error.message);
+});

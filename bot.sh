@@ -12,6 +12,12 @@ esac
 if [[ -f bot.conf ]]; then source ./bot.conf; fi
 pasta=${YESTE_CPP_STATE:-"$PWD/state"}
 mkdir -p "$pasta"
+export YESTE_CPP_STATE="$pasta"
+if [[ $acao == atualizar ]]; then
+  # The panel and the launcher see this as maintenance while installation holds the session lock.
+  exec 8>"$pasta/update.lock"
+  flock -n 8 || falha 'Já existe uma atualização em andamento.'
+fi
 if [[ $acao == manter && ! -s "$pasta/wa.sqlite" ]]; then
   falha 'Conecte seu WhatsApp primeiro com ./ligar.sh'
 fi
@@ -41,15 +47,23 @@ if [[ $gerenciado == 1 ]]; then
   pm2 stop p7bot >/dev/null
 fi
 if [[ $acao == parar ]]; then
-  if [[ $gerenciado == 0 ]]; then falha 'Se o bot estiver aberto na tela, aperte Ctrl+C.'; fi
-  termux-wake-unlock || true
+  node painel/parar.cjs
+  termux-wake-unlock 2>/dev/null || true
   echo 'Bot desligado.'
   exit 0
 fi
-flock -n "$pasta/transport.lock" true || falha 'Volte à tela onde ligou o bot, aperte Ctrl+C e cole o comando de novo.'
 if [[ $acao == atualizar ]]; then
-  P7_ATUALIZANDO=1 bash instalar.sh
+  node painel/parar.cjs --atualizando
+  P7_ATUALIZANDO=1 flock -n -E 75 "$pasta/transport.lock" bash instalar.sh
+  flock -u 8
+  exec 8>&-
+  printf '\nAtualizado. Abra ./painel.sh ou use ./ligar.sh.\n'
+  exit 0
 fi
+if [[ $acao == reiniciar ]]; then
+  node painel/parar.cjs
+fi
+flock -n "$pasta/transport.lock" true || falha 'Desligue o bot no painel ou na tela onde ele está rodando e tente novamente.'
 if [[ $acao != manter && $gerenciado == 0 ]]; then
   exec ./ligar.sh
 fi

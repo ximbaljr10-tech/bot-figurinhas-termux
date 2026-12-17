@@ -10,7 +10,23 @@ async function open() {
   const state = resolve(process.env.YESTE_CPP_STATE || 'state');
   mkdirSync(state,{recursive:true, mode:0o700});
   const socket = join(state,'controle-painel.sock');
-  const url = await call(socket,'open',{},500).catch(async () => {
+  const previous = await call(socket,'open',{},500).catch(()=>null);
+  if(previous) {
+    // An open panel belongs to the code already loaded by its process. Close
+    // it so a new opening also picks up the server after a Git update.
+    const url=new URL(previous);
+    if(url.hostname==='127.0.0.1' && url.protocol==='http:') {
+      await fetch(url.origin+'/api/close',{method:'POST',
+        headers:{Authorization:'Bearer '+url.hash.slice(1),Origin:url.origin,'Content-Type':'application/json'},
+        body:'{}',signal:AbortSignal.timeout(2000)}).catch(()=>{});
+      for(let attempt=0;attempt<12;attempt++) {
+        const ready=spawnSync('flock',['-n',join(state,'painel.lock'),'true'],{stdio:'ignore'});
+        if(ready.status===0)break;
+        await delay(120);
+      }
+    }
+  }
+  const url = await call(socket,'open',{},200).catch(async () => {
     const server = spawn('flock',['-F','-n','-E','75',join(state,'painel.lock'),process.execPath,join(__dirname,'server.cjs')],{
       detached:true, stdio:'ignore',env:{...process.env,YESTE_CPP_STATE:state},
     });
