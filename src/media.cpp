@@ -17,7 +17,7 @@ constexpr size_t sourceLimit = 32 * 1024 * 1024;
 
 void Media::source(const Json& message, const fs::path& input, const fs::path& audio) {
     wa.request({{"op","download"},{"chat",message.at("chat")},{"id",message.at("id")},
-                {"path",input.string()},{"audio",audio.string()}});
+                {"path",input.string()},{"audio",audio.string()}},90s);
     if (fs::file_size(input) > sourceLimit) throw InputError("Essa mídia é grande demais.");
 }
 
@@ -106,7 +106,8 @@ void Media::sticker(const Text& chat, const Text& replyId, const Text& kind,
             runProcess({cfg.videoRenderer.string(),"audio",input.string(),
                 (dir / (audio.stem().string() + ".mp3")).string(),audio.string(),
                 std::to_string(std::max(1L,std::lround(info.duration * 1000))),
-                info.preferMp3 ? "mp3" : "auto"},20s);
+                info.preferMp3 ? "mp3" : "auto"},
+                std::clamp(std::chrono::seconds(std::lround(info.duration * 2)),20s,70s));
             const auto bytes = fs::file_size(audio);
             if (!bytes || bytes >= budget) throw InputError("O áudio ultrapassa o limite da figurinha.");
             budget -= bytes;
@@ -160,6 +161,11 @@ void Media::sticker(const Text& chat, const Text& replyId, const Text& kind,
     if (!outputBytes || outputBytes > budget || outputBytes + audioBytes > stickerLimit)
         throw stickerText::SizeError("A figurinha não coube no limite de 999 KB.");
     setStickerBrand(output,stickerLimit-audioBytes);
-    wa.request({{"op","send_sticker"},{"chat",chat},{"id",replyId},{"path",output.string()},
-                {"audio",seconds > 0 ? audio.string() : Text{}},{"seconds",seconds}},65s);
+    try {
+        wa.request({{"op","send_sticker"},{"chat",chat},{"id",replyId},{"path",output.string()},
+                    {"audio",seconds > 0 ? audio.string() : Text{}},{"seconds",seconds}},65s);
+    } catch (const std::exception& error) {
+        std::osyncstream(std::clog) << "[STICKER_SEND_FAILED] " << error.what() << '\n';
+        throw InputError("⚠️ A figurinha ficou pronta, mas o WhatsApp não confirmou o envio.");
+    }
 }

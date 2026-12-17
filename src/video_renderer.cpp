@@ -63,6 +63,9 @@ bool encode(const Config& cfg, const fs::path& input, const fs::path& output,
             double duration, size_t budget, Preset preset, const Text& crop) {
     const auto side = std::to_string(preset.side);
     const auto begin = std::chrono::steady_clock::now();
+    // O mesmo renderizador roda em servidores e em celulares. No Termux, 18 s
+    // não bastam para decodificar e comprimir um vídeo longo sem perder quadros.
+    const auto deadline = std::clamp(std::chrono::seconds(std::lround(duration * 3)), 24s, 90s);
     const auto filter = "fps=15," + (crop.empty() ? Text{} : crop + ",") +
         "scale=" + side + ":" + side + ":force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos," +
         "format=yuva420p,pad=" + side + ":" + side + ":(ow-iw)/2:(oh-ih)/2:color=black@0";
@@ -101,15 +104,18 @@ bool encode(const Config& cfg, const fs::path& input, const fs::path& output,
             decoder = 0;
         }
         if (!encoder && !decoder) break;
-        if (std::chrono::steady_clock::now() - begin > 18s) {
+        if (std::chrono::steady_clock::now() - begin > deadline) {
             terminate(encoder); terminate(decoder);
-            throw std::runtime_error("tempo limite da conversão WebP");
+            throw std::runtime_error("tempo limite da conversão WebP após " +
+                                     std::to_string(deadline.count()) + " s");
         }
         std::this_thread::sleep_for(4ms);
     }
     if (exitCode(encoded) == 2) return false;
     if (exitCode(encoded) || exitCode(decoded) || !fs::file_size(output))
-        throw std::runtime_error("falha na conversão nativa WebP");
+        throw std::runtime_error("falha na conversão nativa WebP (decodificador " +
+                                 std::to_string(exitCode(decoded)) + ", codificador " +
+                                 std::to_string(exitCode(encoded)) + ")");
     const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now()-begin).count();
     std::clog << "[STICKER_CPP] WebP " << preset.side << " px, q=" << preset.quality << ", 15 fps, " << fs::file_size(output)

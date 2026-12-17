@@ -192,6 +192,8 @@ void Bot::message(const Json& event) {
                     throw InputError("⚠️ Envie o vídeo como mídia normal, em vez de visualização única.");
                 if (reason == "Mídia não encontrada.")
                     throw InputError("⚠️ Esse vídeo não está mais disponível para o bot. Envie o arquivo e responda a ele com o comando.");
+                if (reason.starts_with("tempo limite da conversão WebP"))
+                    throw InputError("⚠️ Este celular demorou demais para converter o vídeo. Envie um trecho mais curto.");
                 throw InputError(stickerText::videoFailed);
             }
             throw;

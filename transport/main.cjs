@@ -479,7 +479,9 @@ async function download(input) {
     return;
   }
   const { visual, audio } = original ? sourceSticker(input.chat,input.id,row) : {};
-  const options = { timeoutMs: 20000, maxBytes: limit };
+  // No celular, o download de um vídeo pode passar de 20 s na rede móvel.
+  // A chamada C++ aguarda até 90 s; mantenha o prazo de mídia abaixo dele.
+  const options = { timeoutMs: 75000, maxBytes: limit };
   const source = visual ? { stickerMessage:visual } : row.content;
   if (streamMediaToDisk) {
     const files = [{ message:source, path:safeFile(input.path) }];
